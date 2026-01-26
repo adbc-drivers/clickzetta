@@ -80,14 +80,14 @@ jobs:
         run: |
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: github.event_name != 'workflow_dispatch'
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: "checkout remote"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         if: github.event_name == 'workflow_dispatch'
         with:
           repository: ${{ inputs.repository }}
@@ -95,7 +95,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
@@ -135,14 +135,14 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: github.event_name != 'workflow_dispatch'
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: "checkout remote"
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         if: github.event_name == 'workflow_dispatch'
         with:
           repository: ${{ inputs.repository }}
@@ -150,7 +150,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
@@ -161,7 +161,7 @@ jobs:
         run: |
           go build -buildmode=c-shared -o libadbc_driver_clickzetta.so ./pkg/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: drivers-${{ matrix.platform }}-${{ matrix.arch }}
           path: "go/libadbc_driver_clickzetta.*"
