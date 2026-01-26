@@ -16,8 +16,7 @@
 
 # ADBC Drivers for ClickZetta
 
-This repository contains [ADBC drivers](https://arrow.apache.org/adbc/) for
-[ClickZetta Lakehouse](https://www.clickzetta.com/), implemented in different languages.
+This repository contains [ADBC drivers](https://arrow.apache.org/adbc/) for [ClickZetta Lakehouse](https://www.singdata.com/).
 
 ## Installation
 
