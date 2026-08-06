@@ -1,7 +1,7 @@
 # How to Contribute
 
-All contributors are expected to follow the [Code of
-Conduct](https://github.com/adbc-drivers/driverbase-go?tab=coc-ov-file#readme).
+All contributors are expected to follow the local [Code of
+Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting Issues and Making Feature Requests
 
@@ -9,9 +9,8 @@ Please file issues and feature requests on the GitHub issue tracker:
 https://github.com/adbc-drivers/clickzetta/issues
 
 Potential security vulnerabilities should be reported to
-[security@adbc-drivers.org](mailto:security@adbc-drivers.org) instead.  See
-the [Security
-Policy](https://github.com/adbc-drivers/clickzetta?tab=security-ov-file#readme).
+[security@adbc-drivers.org](mailto:security@adbc-drivers.org) instead. See
+the [Security Policy](SECURITY.md).
 
 ## Build and Test
 

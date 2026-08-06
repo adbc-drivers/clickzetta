@@ -5,7 +5,7 @@ This is an ADBC (Arrow Database Connectivity) driver for ClickZetta Lakehouse, b
 ## Installation
 
 ```bash
-go get github.com/adbc-drivers/clickzetta/go/clickzetta
+go get github.com/adbc-drivers/clickzetta/go
 ```
 
 ## Usage
@@ -20,7 +20,7 @@ import (
     "fmt"
     "log"
 
-    "github.com/adbc-drivers/clickzetta/go/clickzetta"
+    clickzetta "github.com/adbc-drivers/clickzetta/go"
     "github.com/apache/arrow-go/v18/arrow/memory"
 )
 
@@ -36,7 +36,7 @@ func main() {
         clickzetta.OptionService:   "your-service",
         clickzetta.OptionWorkspace: "your-workspace",
         clickzetta.OptionInstance:  "your-instance",
-        clickzetta.OptionVCluster:  "your-vcluster",
+        clickzetta.OptionVirtualCluster: "your-vcluster",
         clickzetta.OptionUsername:  "your-username",
         clickzetta.OptionPassword:  "your-password",
         clickzetta.OptionSchema:    "your-schema",
@@ -88,7 +88,7 @@ import (
     "database/sql"
     "log"
 
-    "github.com/adbc-drivers/clickzetta/go/clickzetta"
+    clickzetta "github.com/adbc-drivers/clickzetta/go"
     "github.com/apache/arrow-adbc/go/adbc/sqldriver"
     "github.com/apache/arrow-go/v18/arrow/memory"
 )
@@ -102,8 +102,8 @@ func init() {
 
 func main() {
     // Connect using DSN
-    db, err := sql.Open("clickzetta-adbc", 
-        "service=your-service&workspace=your-workspace&instance=your-instance&vcluster=your-vcluster&username=your-user&password=your-password")
+    db, err := sql.Open("clickzetta-adbc",
+        "your-user:your-password@https(your-service)/your-schema?virtualCluster=your-vcluster&workspace=your-workspace&instance=your-instance")
     if err != nil {
         log.Fatal(err)
     }
@@ -123,14 +123,14 @@ func main() {
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `clickzetta.service` | ClickZetta service endpoint | Yes |
-| `clickzetta.workspace` | Workspace name | Yes |
-| `clickzetta.instance` | Instance name | Yes |
-| `clickzetta.vcluster` | Virtual cluster name | Yes |
-| `clickzetta.username` | Username for authentication | Yes |
-| `clickzetta.password` | Password for authentication | Yes |
-| `clickzetta.schema` | Default schema (default: "default") | No |
-| `clickzetta.query.timeout` | Query timeout (e.g., "30s", "5m") | No |
+| `adbc.clickzetta.service` | ClickZetta service endpoint | Yes |
+| `adbc.clickzetta.workspace` | Workspace name | Yes |
+| `adbc.clickzetta.instance` | Instance name | Yes |
+| `adbc.clickzetta.vcluster` | Virtual cluster name | Yes |
+| `username` | Username for authentication | Yes |
+| `password` | Password for authentication | Yes |
+| `adbc.clickzetta.schema` | Default schema | No |
+| `adbc.clickzetta.protocol` | Service protocol override | No |
 
 ## Supported Data Types
 
@@ -154,10 +154,8 @@ func main() {
 ### Unit Tests
 
 ```bash
-go test -v ./...
+go test -v -race -short ./...
 ```
-
-Note: Due to the protobuf conflict mentioned above, unit tests may panic. Use integration tests for validation.
 
 ### Integration Tests
 
@@ -194,7 +192,7 @@ clickzetta/go/
 ├── docs/
 │   └── clickzetta.md   # Driver documentation
 └── validation/
-    ├── queries/        # Test query cases
+    ├── pixi.toml       # Validation environment
     └── tests/          # Python validation tests
 ```
 

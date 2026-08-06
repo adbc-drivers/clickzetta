@@ -39,13 +39,21 @@ See language-specific documentation:
 ```bash
 cd go
 go build ./...
+go build -tags driverlib -buildmode=c-shared -o build/libadbc_driver_clickzetta.so ./pkg/
 ```
 
+Use `.dylib` instead of `.so` on macOS and `.dll` on Windows. Tagged releases
+publish prebuilt archives for Linux, macOS, and Windows.
+
 For more details, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Release maintainers should follow [RELEASING.md](RELEASING.md).
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Security issues must follow [SECURITY.md](SECURITY.md).
 
 ## License
 

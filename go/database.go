@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/adbc-drivers/driverbase-go/driverbase"
 	"github.com/apache/arrow-adbc/go/adbc"
@@ -40,7 +41,9 @@ type databaseImpl struct {
 
 func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickzetta.ClickzettaConn, error) {
 	driver := goclickzetta.ClickzettaDriver{}
-	db, err := driver.OpenWithConfig(ctx, *d.cfg)
+	config := *d.cfg
+	config.Service = normalizeServiceURL(config.Service, config.Protocol)
+	db, err := driver.OpenWithConfig(ctx, config)
 	if err != nil {
 		return nil, adbc.Error{
 			Code: adbc.StatusIO,
@@ -51,7 +54,9 @@ func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickze
 	// Test the connection
 	conn := db.(*goclickzetta.ClickzettaConn)
 	if err := conn.Ping(ctx); err != nil {
-		err = errors.Join(db.Close())
+		if closeErr := db.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
 		return nil, adbc.Error{
 			Code: adbc.StatusInternal,
 			Msg:  fmt.Sprintf("failed to ping database: %v", err),
@@ -59,6 +64,18 @@ func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickze
 	}
 
 	return conn, nil
+}
+
+func normalizeServiceURL(service, protocol string) string {
+	service = strings.TrimRight(service, "/")
+	if service == "" || strings.Contains(service, "://") {
+		return service
+	}
+	protocol = strings.Trim(protocol, ":/")
+	if protocol == "" {
+		protocol = "https"
+	}
+	return protocol + "://" + service
 }
 
 func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
@@ -94,6 +111,8 @@ func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 	adbcConnection := driverbase.NewConnectionBuilder(c).
 		WithAutocommitSetter(c).
 		WithCurrentNamespacer(c).
+		WithDbObjectsEnumerator(c).
+		WithConcurrency(1).
 		WithTableTypeLister(c).
 		WithDriverInfoPreparer(c).
 		Connection()
@@ -107,10 +126,12 @@ func (d *databaseImpl) Close() error {
 		d.needsRefresh = true
 		d.db = nil
 	}()
+	var err error
 	if d.db != nil {
-		return d.db.Close()
+		err = errors.Join(err, d.db.Close())
 	}
-	return nil
+	err = errors.Join(err, d.DatabaseImplBase.Close())
+	return err
 }
 
 func (d *databaseImpl) GetOption(key string) (string, error) {
@@ -136,10 +157,6 @@ func (d *databaseImpl) SetOptions(options map[string]string) error {
 			continue // Already handled above
 		}
 		if err := d.SetOption(key, value); err != nil {
-			// Ignore unknown options from base class
-			if adbcErr, ok := err.(adbc.Error); ok && adbcErr.Code == adbc.StatusNotImplemented {
-				continue
-			}
 			return err
 		}
 	}

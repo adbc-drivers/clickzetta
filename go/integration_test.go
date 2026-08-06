@@ -32,7 +32,7 @@ import (
 // - CLICKZETTA_VCLUSTER
 // - CLICKZETTA_USERNAME
 // - CLICKZETTA_PASSWORD
-// - CLICKZETTA_SCHEMA (optional, defaults to "default")
+// - CLICKZETTA_SCHEMA (optional, defaults to "public")
 
 func getTestConfig() map[string]string {
 	config := map[string]string{

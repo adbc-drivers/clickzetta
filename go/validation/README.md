@@ -28,8 +28,11 @@
    export CLICKZETTA_SCHEMA=""
    ```
 
-2. Run the tests:
+2. Build the shared library and run the tests from the `go` directory:
 
    ```shell
    pixi run validate
    ```
+
+   The Pixi task creates the platform-specific shared library under `build/`
+   before starting the upstream ADBC driver validation suite.

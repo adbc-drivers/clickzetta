@@ -21,41 +21,41 @@ from adbc_drivers_validation import model, quirks
 class ClickZettaQuirks(model.DriverQuirks):
     name = "clickzetta"
     driver = "adbc_driver_clickzetta"
-    driver_name = "ADBC Driver for ClickZetta Lakehouse"
+    driver_name = "ADBC ClickZetta Driver - Go"
     vendor_name = "ClickZetta"
-    vendor_version = re.compile(r"[0-9]+\.[0-9]+.*")
+    vendor_version = re.compile(r"v?[0-9]+\.[0-9]+.*")
     short_version = "1"
     features = model.DriverFeatures(
         connection_get_table_schema=False,
         connection_set_current_catalog=False,
-        connection_set_current_schema=True,
+        connection_set_current_schema=False,
         connection_transactions=False,
         get_objects_constraints_check=False,
         get_objects_constraints_foreign=False,
         get_objects_constraints_primary=False,
         get_objects_constraints_unique=False,
-        statement_bind=False,
-        statement_bulk_ingest=False,
+        statement_bind=True,
+        statement_bulk_ingest=True,
         statement_bulk_ingest_catalog=False,
         statement_bulk_ingest_schema=False,
         statement_bulk_ingest_temporary=False,
         statement_execute_schema=False,
         statement_get_parameter_schema=False,
         statement_prepare=True,
-        statement_rows_affected=True,
-        current_catalog="",
-        current_schema="public",
+        statement_rows_affected=False,
+        current_catalog=model.FromEnv("CLICKZETTA_WORKSPACE"),
+        current_schema=model.FromEnv("CLICKZETTA_SCHEMA"),
         supported_xdbc_fields=[],
     )
     setup = model.DriverSetup(
         database={
-            "service": model.FromEnv("CLICKZETTA_SERVICE"),
-            "workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
-            "instance": model.FromEnv("CLICKZETTA_INSTANCE"),
-            "vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
+            "adbc.clickzetta.service": model.FromEnv("CLICKZETTA_SERVICE"),
+            "adbc.clickzetta.workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
+            "adbc.clickzetta.instance": model.FromEnv("CLICKZETTA_INSTANCE"),
+            "adbc.clickzetta.vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
             "username": model.FromEnv("CLICKZETTA_USERNAME"),
             "password": model.FromEnv("CLICKZETTA_PASSWORD"),
-            "schema": model.FromEnv("CLICKZETTA_SCHEMA"),
+            "adbc.clickzetta.schema": model.FromEnv("CLICKZETTA_SCHEMA"),
         },
         connection={},
         statement={},

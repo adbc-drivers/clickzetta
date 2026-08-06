@@ -44,16 +44,15 @@ func (c *connectionImpl) Close() error {
 			Msg:  "connection already closed",
 		}
 	}
-	defer func() {
-		c.conn = nil
-	}()
-	return c.conn.Close()
+	c.conn = nil
+	return nil
 }
 
 func (c *connectionImpl) NewStatement() (adbc.Statement, error) {
 	return &statementImpl{
 		StatementImplBase: driverbase.NewStatementImplBase(&c.ConnectionImplBase, c.ErrorHelper),
 		conn:              c,
+		ingestOptions:     driverbase.NewBulkIngestOptions(),
 	}, nil
 }
 
@@ -62,6 +61,12 @@ func (c *connectionImpl) SetAutocommit(autocommit bool) error {
 		return adbc.Error{
 			Code: adbc.StatusInvalidState,
 			Msg:  "connection is nil",
+		}
+	}
+	if !autocommit {
+		return adbc.Error{
+			Code: adbc.StatusNotImplemented,
+			Msg:  "transactions are not supported",
 		}
 	}
 	return nil
@@ -115,11 +120,10 @@ func (c *connectionImpl) SetCurrentDbSchema(schema string) error {
 
 // TableTypeLister interface implementation
 func (c *connectionImpl) ListTableTypes(ctx context.Context) ([]string, error) {
-	// ClickZetta typically supports TABLE and VIEW
-	return []string{"TABLE", "VIEW"}, nil
+	return []string{"TABLE", "VIEW", "MATERIALIZED VIEW", "EXTERNAL TABLE", "DYNAMIC TABLE"}, nil
 }
 
 // PrepareDriverInfo implements driverbase.DriverInfoPreparer.
 func (c *connectionImpl) PrepareDriverInfo(ctx context.Context, infoCodes []adbc.InfoCode) error {
-	return c.DriverInfo.RegisterInfoCode(adbc.InfoVendorVersion, "unknown")
+	return nil
 }
