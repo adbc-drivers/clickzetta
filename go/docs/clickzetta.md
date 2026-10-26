@@ -107,4 +107,4 @@ Examples:
 
 {{ footnotes|safe }}
 
-[clickzetta]: https://www.clickzetta.com
+[clickzetta]: https://www.singdata.com/
