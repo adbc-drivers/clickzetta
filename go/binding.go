@@ -80,7 +80,7 @@ func schemasHaveEqualTypes(left *arrow.Schema, right *arrow.Schema) bool {
 	if left.NumFields() != right.NumFields() {
 		return false
 	}
-	for index := 0; index < left.NumFields(); index++ {
+	for index := range left.NumFields() {
 		if !arrow.TypeEqual(left.Field(index).Type, right.Field(index).Type) {
 			return false
 		}
@@ -106,7 +106,7 @@ func (s *statementImpl) executeBoundUpdate(ctx context.Context) (int64, error) {
 
 func (s *statementImpl) forEachBinding(callback func(arrow.RecordBatch, int) error) error {
 	if s.bound != nil {
-		for row := 0; row < int(s.bound.NumRows()); row++ {
+		for row := range int(s.bound.NumRows()) {
 			if err := callback(s.bound, row); err != nil {
 				return err
 			}
@@ -118,7 +118,7 @@ func (s *statementImpl) forEachBinding(callback func(arrow.RecordBatch, int) err
 	}
 	for s.boundStream.Next() {
 		record := s.boundStream.RecordBatch()
-		for row := 0; row < int(record.NumRows()); row++ {
+		for row := range int(record.NumRows()) {
 			if err := callback(record, row); err != nil {
 				return err
 			}

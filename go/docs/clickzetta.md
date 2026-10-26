@@ -47,7 +47,7 @@ conn = dbapi.connect(
     "adbc.clickzetta.vcluster": "your-vcluster",
     "username": "your-username",
     "password": "your-password",
-    "adbc.clickzetta.schema": "default"
+    "adbc.clickzetta.schema": "public"
   }
 )
 ```
@@ -82,7 +82,7 @@ Components:
 - `vcluster`: (required) Virtual cluster name
 - `username`: (required) Username for authentication
 - `password`: (required) Password for authentication
-- `schema`: (optional) Default schema, defaults to "default"
+- `schema`: (optional) Default schema, defaults to "public"
 
 :::{note}
 Reserved characters in connection string values must be URL-encoded. For example, `@` becomes `%40`.
@@ -107,4 +107,4 @@ Examples:
 
 {{ footnotes|safe }}
 
-[clickzetta]: https://www.clickzetta.com
+[clickzetta]: https://www.singdata.com/

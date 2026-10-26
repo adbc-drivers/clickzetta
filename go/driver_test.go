@@ -299,7 +299,7 @@ func probeDriver(t *testing.T, uri string) (string, string, map[adbc.InfoCode]an
 		record := rdr.RecordBatch()
 		codeColumn := record.Column(0).(*array.Uint32)
 		values := record.Column(1).(*array.DenseUnion)
-		for row := 0; row < int(record.NumRows()); row++ {
+		for row := range int(record.NumRows()) {
 			child := values.Field(values.ChildID(row))
 			offset := int(values.ValueOffset(row))
 			if child.IsNull(offset) {

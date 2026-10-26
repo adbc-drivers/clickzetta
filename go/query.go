@@ -30,7 +30,7 @@ func queryArrowStream(ctx context.Context, conn *goclickzetta.ClickzettaConn, qu
 }
 
 func queryArrowStreamRetryDuplicate(ctx context.Context, conn *goclickzetta.ClickzettaConn, query string, args []driver.NamedValue) (reader array.RecordReader, err error) {
-	for attempt := 0; attempt < 4; attempt++ {
+	for attempt := range 4 {
 		reader, err = queryArrowStreamOnce(ctx, conn, query, args)
 		if err == nil || !isDuplicateJobError(err) {
 			return reader, err

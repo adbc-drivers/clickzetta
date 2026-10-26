@@ -26,3 +26,27 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 - Go ADBC driver for ClickZetta.
 - Native ADBC shared-library builds for Linux, macOS, and Windows.
 - Go integration tests and the upstream ADBC driver validation suite.
+- `GetTableSchema`, reporting the Arrow types `SELECT *` returns for the table.
+- Bulk ingestion and parameter binding for Decimal32/64/128/256,
+  dictionary-encoded columns, and all-null (Arrow `Null`) columns.
+
+### Changed
+
+- Each `Database.Open` creates an independent connection, so current
+  catalog/schema changes no longer leak between connections.
+- `GetOption` no longer exposes credentials: the password option returns
+  `NotFound` and the URI option omits the password.
+- DML statements are no longer retried automatically; duplicate-job retries
+  apply only to metadata queries.
+- A bound `RecordBatch` survives execution and can be executed again; a query
+  with `?` placeholders and no bound data now fails with `InvalidState`.
+
+### Fixed
+
+- `GetObjects` honors the `tableTypes` filter and reports correct column
+  ordinals for partition columns and filtered columns.
+- Placeholders inside comments and quoted literals are no longer bound.
+- Timestamps with a time zone keep their instant; non-finite floats, decimal
+  precision above 38, and negative decimal scale are rejected before any DDL.
+- Unknown statement options report `NotFound`; creating an existing table
+  and appending mismatched columns report `AlreadyExists`.
