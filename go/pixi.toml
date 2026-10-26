@@ -28,5 +28,7 @@ python = ">=3.12,<3.14"
 pytest = ">=8,<10"
 
 [pypi-dependencies]
-adbc-driver-manager = ">=1.9,<2"
-adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation" }
+adbc-driver-manager = ">=1.12,<2"
+# Pinned: the local validation/queries overrides are written against the layout
+# before upstream split type/select/timestamp into timestamp0..timestamp9.
+adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation", rev = "15740457aae82b01518ab425abeb77466a20488c" }

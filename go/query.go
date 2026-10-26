@@ -26,10 +26,18 @@ import (
 )
 
 func queryArrowStream(ctx context.Context, conn *goclickzetta.ClickzettaConn, query string, args []driver.NamedValue) (reader array.RecordReader, err error) {
+	return queryArrowStreamOnce(ctx, conn, query, args)
+}
+
+func queryArrowStreamRetryDuplicate(ctx context.Context, conn *goclickzetta.ClickzettaConn, query string, args []driver.NamedValue) (reader array.RecordReader, err error) {
 	for attempt := 0; attempt < 4; attempt++ {
 		reader, err = queryArrowStreamOnce(ctx, conn, query, args)
 		if err == nil || !isDuplicateJobError(err) {
 			return reader, err
+		}
+		if reader != nil {
+			reader.Release()
+			reader = nil
 		}
 
 		delay := time.Duration(attempt+1) * 25 * time.Millisecond
@@ -56,4 +64,14 @@ func queryArrowStreamOnce(ctx context.Context, conn *goclickzetta.ClickzettaConn
 func isDuplicateJobError(err error) bool {
 	message := err.Error()
 	return strings.Contains(message, "CZLH-60007") || strings.Contains(message, "Job already submitted")
+}
+
+// isMissingTableError reports whether the server rejected a statement because
+// the target table does not exist (CZLH-42000 "table or view not found").
+func isMissingTableError(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "table or view not found") || strings.Contains(message, "table not found")
 }

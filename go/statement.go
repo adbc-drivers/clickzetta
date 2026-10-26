@@ -31,7 +31,6 @@ type statementImpl struct {
 	driverbase.StatementImplBase
 	conn          *connectionImpl
 	query         string
-	prepared      bool
 	bound         arrow.RecordBatch
 	boundStream   array.RecordReader
 	ingestOptions driverbase.BulkIngestOptions
@@ -48,7 +47,6 @@ func (s *statementImpl) Close() error {
 			Code: adbc.StatusInvalidState,
 		}
 	}
-	s.prepared = false
 	s.releaseBinding()
 	s.conn = nil
 	return nil
@@ -57,6 +55,9 @@ func (s *statementImpl) Close() error {
 func (s *statementImpl) SetOption(key, val string) error {
 	handled, err := s.ingestOptions.SetOption(&s.ErrorHelper, key, val)
 	if handled {
+		if err == nil && key == adbc.OptionKeyIngestTargetTable && val != "" {
+			s.query = ""
+		}
 		return err
 	}
 	if err := s.StatementImplBase.SetOption(key, val); err == nil {
@@ -68,9 +69,49 @@ func (s *statementImpl) SetOption(key, val string) error {
 	}
 }
 
+// Unknown statement options must report NotFound so callers can tell them
+// apart from options that exist but are not supported; the embedded base
+// reports NotImplemented for every key it does not handle itself.
+func unknownStatementOption(key string) error {
+	return adbc.Error{Code: adbc.StatusNotFound, Msg: fmt.Sprintf("unknown statement option: %s", key)}
+}
+
+func (s *statementImpl) GetOption(key string) (string, error) {
+	value, err := s.StatementImplBase.GetOption(key)
+	if err != nil {
+		return "", unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionBytes(key string) ([]byte, error) {
+	value, err := s.StatementImplBase.GetOptionBytes(key)
+	if err != nil {
+		return nil, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionInt(key string) (int64, error) {
+	value, err := s.StatementImplBase.GetOptionInt(key)
+	if err != nil {
+		return 0, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionDouble(key string) (float64, error) {
+	value, err := s.StatementImplBase.GetOptionDouble(key)
+	if err != nil {
+		return 0, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
 func (s *statementImpl) SetSqlQuery(query string) error {
+	s.ingestOptions.Clear()
+	s.releaseBinding()
 	s.query = query
-	s.prepared = false
 	return nil
 }
 
@@ -89,25 +130,38 @@ func (s *statementImpl) Prepare(ctx context.Context) error {
 		}
 	}
 
-	s.prepared = true
 	return nil
 }
 
 func (s *statementImpl) ExecuteQuery(ctx context.Context) (array.RecordReader, int64, error) {
-	if s.query == "" {
-		return nil, -1, adbc.Error{
-			Code: adbc.StatusInvalidState,
-			Msg:  "no query set",
-		}
-	}
-
 	if s.conn == nil || s.conn.conn == nil {
 		return nil, -1, adbc.Error{
 			Code: adbc.StatusInvalidState,
 			Msg:  "connection is nil",
 		}
 	}
+	if s.ingestOptions.IsSet() {
+		rows, err := s.executeIngest(ctx)
+		if err != nil {
+			return nil, rows, err
+		}
+		reader, err := array.NewRecordReader(arrow.NewSchema(nil, nil), nil)
+		if err != nil {
+			return nil, rows, adbc.Error{Code: adbc.StatusInternal, Msg: fmt.Sprintf("failed to create empty ingestion result: %v", err)}
+		}
+		return newRefCountedRecordReader(reader), rows, nil
+	}
+	if s.query == "" {
+		return nil, -1, adbc.Error{
+			Code: adbc.StatusInvalidState,
+			Msg:  "no query set",
+		}
+	}
+	if err := s.requireBinding(); err != nil {
+		return nil, -1, err
+	}
 	if s.bound != nil || s.boundStream != nil {
+		defer s.releaseConsumedStream()
 		return s.executeBoundQuery(ctx)
 	}
 
@@ -140,7 +194,11 @@ func (s *statementImpl) ExecuteUpdate(ctx context.Context) (int64, error) {
 			Msg:  "no query set",
 		}
 	}
+	if err := s.requireBinding(); err != nil {
+		return -1, err
+	}
 	if s.bound != nil || s.boundStream != nil {
+		defer s.releaseConsumedStream()
 		return s.executeBoundUpdate(ctx)
 	}
 

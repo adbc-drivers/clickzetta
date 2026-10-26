@@ -56,7 +56,7 @@ func (r *refCountedRecordReader) RecordBatch() arrow.RecordBatch {
 }
 
 func (r *refCountedRecordReader) Record() arrow.RecordBatch {
-	return r.reader.Record()
+	return r.reader.RecordBatch()
 }
 
 func (r *refCountedRecordReader) Err() error {

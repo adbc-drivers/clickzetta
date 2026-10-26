@@ -130,16 +130,32 @@ func (s *statementImpl) forEachBinding(callback func(arrow.RecordBatch, int) err
 	return nil
 }
 
-func bindQuery(query string, record arrow.RecordBatch, row int) (string, error) {
-	var result strings.Builder
-	column := 0
-	state := byte(0)
+// scanPlaceholders walks a query and calls onPlaceholder for every '?' that is
+// really a parameter marker, passing the index of the '?' and the index just
+// past it. Question marks inside string/identifier literals or comments are
+// skipped so they never consume a bound value.
+func scanPlaceholders(query string, onPlaceholder func(index, next int) error) error {
+	quote := byte(0)
 	escaped := false
+	lineComment := false
+	blockComment := false
 
 	for index := 0; index < len(query); index++ {
 		character := query[index]
-		if state != 0 {
-			result.WriteByte(character)
+		if lineComment {
+			if character == '\n' {
+				lineComment = false
+			}
+			continue
+		}
+		if blockComment {
+			if character == '*' && index+1 < len(query) && query[index+1] == '/' {
+				index++
+				blockComment = false
+			}
+			continue
+		}
+		if quote != 0 {
 			if escaped {
 				escaped = false
 				continue
@@ -148,32 +164,97 @@ func bindQuery(query string, record arrow.RecordBatch, row int) (string, error) 
 				escaped = true
 				continue
 			}
-			if character == state {
-				state = 0
+			if character == quote {
+				if index+1 < len(query) && query[index+1] == quote {
+					index++
+					continue
+				}
+				quote = 0
 			}
 			continue
 		}
 
 		switch character {
 		case '\'', '"', '`':
-			state = character
-			result.WriteByte(character)
+			quote = character
+		case '-':
+			if index+1 < len(query) && query[index+1] == '-' {
+				index++
+				lineComment = true
+			}
+		case '/':
+			if index+1 < len(query) && query[index+1] == '*' {
+				index++
+				blockComment = true
+			}
 		case '?':
-			if column >= int(record.NumCols()) {
-				return "", adbc.Error{Code: adbc.StatusInvalidArgument, Msg: "not enough bound values for query placeholders"}
+			if err := onPlaceholder(index, index+1); err != nil {
+				return err
 			}
-			literal, err := arrowValueSQL(record.Column(column), row)
-			if err != nil {
-				return "", adbc.Error{Code: adbc.StatusNotImplemented, Msg: fmt.Sprintf("cannot bind parameter %d: %v", column+1, err)}
-			}
-			result.WriteString(literal)
-			column++
-		default:
-			result.WriteByte(character)
 		}
+	}
+	return nil
+}
+
+func countPlaceholders(query string) int {
+	count := 0
+	_ = scanPlaceholders(query, func(_, _ int) error {
+		count++
+		return nil
+	})
+	return count
+}
+
+// releaseConsumedStream drops a bound stream once it has been read to the end.
+// Unlike a bound RecordBatch it cannot be replayed, so keeping it would make a
+// second execute silently produce nothing.
+func (s *statementImpl) releaseConsumedStream() {
+	if s.boundStream != nil {
+		s.boundStream.Release()
+		s.boundStream = nil
+	}
+}
+
+// requireBinding rejects an unbound execute whose query still has parameter
+// markers, instead of sending the raw '?' to the server.
+func (s *statementImpl) requireBinding() error {
+	if s.bound != nil || s.boundStream != nil {
+		return nil
+	}
+	if countPlaceholders(s.query) == 0 {
+		return nil
+	}
+	return adbc.Error{Code: adbc.StatusInvalidState, Msg: "query has parameter placeholders but no data is bound"}
+}
+
+func bindQuery(query string, record arrow.RecordBatch, row int) (string, error) {
+	var result strings.Builder
+	var bindErr error
+	last := 0
+	column := 0
+
+	_ = scanPlaceholders(query, func(index, next int) error {
+		if column >= int(record.NumCols()) {
+			bindErr = adbc.Error{Code: adbc.StatusInvalidArgument, Msg: "not enough bound values for query placeholders"}
+			return bindErr
+		}
+		literal, err := arrowValueSQL(record.Column(column), row)
+		if err != nil {
+			bindErr = adbc.Error{Code: adbc.StatusNotImplemented, Msg: fmt.Sprintf("cannot bind parameter %d: %v", column+1, err)}
+			return bindErr
+		}
+		result.WriteString(query[last:index])
+		result.WriteString(literal)
+		last = next
+		column++
+		return nil
+	})
+	if bindErr != nil {
+		return "", bindErr
 	}
 	if column != int(record.NumCols()) {
 		return "", adbc.Error{Code: adbc.StatusInvalidArgument, Msg: "too many bound values for query placeholders"}
 	}
+	result.WriteString(query[last:])
 	return result.String(), nil
 }

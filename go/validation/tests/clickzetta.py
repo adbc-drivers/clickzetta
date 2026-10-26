@@ -26,7 +26,7 @@ class ClickZettaQuirks(model.DriverQuirks):
     vendor_version = re.compile(r"v?[0-9]+\.[0-9]+.*")
     short_version = "1"
     features = model.DriverFeatures(
-        connection_get_table_schema=False,
+        connection_get_table_schema=True,
         connection_set_current_catalog=False,
         connection_set_current_schema=False,
         connection_transactions=False,

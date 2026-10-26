@@ -139,15 +139,39 @@ func main() {
 | BOOL | BOOLEAN |
 | INT8 | TINYINT |
 | INT16 | SMALLINT |
-| INT32 | INT |
-| INT64 | BIGINT |
-| FLOAT32 | FLOAT |
+| INT32, UINT8, UINT16 | INT |
+| INT64, UINT32 | BIGINT |
+| UINT64 | DECIMAL(20, 0) |
+| FLOAT16, FLOAT32 | FLOAT |
 | FLOAT64 | DOUBLE |
-| STRING | STRING |
-| BINARY | BINARY |
+| STRING, LARGE_STRING, STRING_VIEW | STRING |
+| BINARY, LARGE_BINARY, FIXED_SIZE_BINARY, BINARY_VIEW | BINARY |
 | DATE32/DATE64 | DATE |
-| TIMESTAMP | TIMESTAMP |
-| DECIMAL128 | DECIMAL |
+| TIMESTAMP without timezone | TIMESTAMP_NTZ |
+| TIMESTAMP with timezone | TIMESTAMP |
+| TIME32/TIME64 | STRING (`HH:mm:ss.nnnnnnnnn`) |
+| DECIMAL32/64/128/256 (precision ≤ 38) | DECIMAL(p, s) |
+
+Arrow decimals wider than ClickZetta's `DECIMAL(38)` limit are rejected before any
+DDL runs, so a bulk ingestion fails up front instead of creating a table it cannot
+populate. Non-finite floats (`NaN`, `±Inf`) are rejected for the same reason.
+
+ClickZetta does not currently expose a native SQL `TIME` type. During binding and
+bulk ingestion, Arrow `TIME32` and `TIME64` values are therefore stored as
+nanosecond-normalized strings so that equivalent values use the same representation
+regardless of the Arrow source unit.
+
+`GetTableSchema` reports the same Arrow types a `SELECT *` of the table returns, so
+callers can size result buffers before running a query. Note that ClickZetta only
+reports precise numeric types for a table that has data; an empty table's `SELECT *`
+widens integers, floats and decimals to strings, and `GetTableSchema` follows the
+populated-table types rather than that degradation.
+
+## Password Handling
+
+`GetOption(adbc.OptionKeyURI)` returns the connection URI with the password
+omitted, and `GetOption(adbc.OptionKeyPassword)` returns `StatusNotFound`. Neither
+value is safe to feed back to `NewDatabase`; set the password separately.
 
 ## Running Tests
 
@@ -186,7 +210,7 @@ See [validation/README.md](validation/README.md) for instructions on running the
 ```
 clickzetta/go/
 ├── driver.go           # Driver entry point
-├── database.go         # Database/connection pool management
+├── database.go         # Database options and connection creation
 ├── connection.go       # Connection implementation
 ├── statement.go        # Statement execution
 ├── docs/

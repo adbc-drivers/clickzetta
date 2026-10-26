@@ -14,4 +14,4 @@
 
 // part: metadata
 
-skip = "https://github.com/databricks/databricks-sql-go/issues/274"
+skip = "ClickZetta decimal literal validation is not yet supported"

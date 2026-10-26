@@ -19,7 +19,6 @@ package clickzetta
 
 import (
 	"context"
-	"strings"
 
 	"github.com/adbc-drivers/driverbase-go/driverbase"
 	"github.com/apache/arrow-adbc/go/adbc"
@@ -28,12 +27,6 @@ import (
 
 type connectionImpl struct {
 	driverbase.ConnectionImplBase
-
-	// Connection settings
-	database string
-	schema   string
-
-	// Database connection
 	conn *goclickzetta.ClickzettaConn
 }
 
@@ -44,11 +37,18 @@ func (c *connectionImpl) Close() error {
 			Msg:  "connection already closed",
 		}
 	}
+	conn := c.conn
 	c.conn = nil
+	if err := conn.Close(); err != nil {
+		return adbc.Error{Code: adbc.StatusIO, Msg: "failed to close connection: " + err.Error()}
+	}
 	return nil
 }
 
 func (c *connectionImpl) NewStatement() (adbc.Statement, error) {
+	if c.conn == nil {
+		return nil, adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
+	}
 	return &statementImpl{
 		StatementImplBase: driverbase.NewStatementImplBase(&c.ConnectionImplBase, c.ErrorHelper),
 		conn:              c,
@@ -74,11 +74,17 @@ func (c *connectionImpl) SetAutocommit(autocommit bool) error {
 
 // CurrentNamespacer interface implementation
 func (c *connectionImpl) GetCurrentCatalog() (string, error) {
+	if c.conn == nil {
+		return "", adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
+	}
 	return c.conn.GetCatalog(), nil
 }
 
 func (c *connectionImpl) GetCurrentDbSchema() (string, error) {
-	return c.schema, nil
+	if c.conn == nil {
+		return "", adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
+	}
+	return c.conn.GetSchema(), nil
 }
 
 func (c *connectionImpl) SetCurrentCatalog(catalog string) error {
@@ -94,8 +100,7 @@ func (c *connectionImpl) SetCurrentCatalog(catalog string) error {
 			Msg:  "failed to set catalog: connection is nil",
 		}
 	}
-	escapedCatalog := strings.ReplaceAll(catalog, "`", "``")
-	c.conn.SetCatalog(escapedCatalog)
+	c.conn.SetCatalog(catalog)
 	return nil
 }
 
@@ -112,18 +117,22 @@ func (c *connectionImpl) SetCurrentDbSchema(schema string) error {
 			Msg:  "failed to set schema: connection is nil",
 		}
 	}
-	escapedSchema := strings.ReplaceAll(schema, "`", "``")
-	c.conn.SetSchema(escapedSchema)
-	c.schema = schema
+	c.conn.SetSchema(schema)
 	return nil
 }
 
 // TableTypeLister interface implementation
 func (c *connectionImpl) ListTableTypes(ctx context.Context) ([]string, error) {
+	if c.conn == nil {
+		return nil, adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
+	}
 	return []string{"TABLE", "VIEW", "MATERIALIZED VIEW", "EXTERNAL TABLE", "DYNAMIC TABLE"}, nil
 }
 
 // PrepareDriverInfo implements driverbase.DriverInfoPreparer.
 func (c *connectionImpl) PrepareDriverInfo(ctx context.Context, infoCodes []adbc.InfoCode) error {
+	if c.conn == nil {
+		return adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
+	}
 	return nil
 }
