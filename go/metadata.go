@@ -103,7 +103,7 @@ func (c *connectionImpl) GetDBSchemasForCatalog(ctx context.Context, catalog str
 		if err != nil {
 			return nil, err
 		}
-		for row := 0; row < column.Len(); row++ {
+		for row := range column.Len() {
 			if column.IsNull(row) {
 				continue
 			}
@@ -346,7 +346,7 @@ func splitTypeArguments(arguments string) []string {
 	var parts []string
 	depth := 0
 	start := 0
-	for index := 0; index < len(arguments); index++ {
+	for index := range len(arguments) {
 		switch arguments[index] {
 		case '(', '<':
 			depth++
@@ -405,7 +405,7 @@ func appendDescribedColumns(columns []driverbase.ColumnInfo, record arrow.Record
 	// typed as Null) drops the remarks instead of failing the whole describe.
 	comments, _ := optionalStringColumn(record, "comment")
 
-	for row := 0; row < names.Len(); row++ {
+	for row := range names.Len() {
 		if names.IsNull(row) {
 			continue
 		}
@@ -464,7 +464,7 @@ func readTables(reader array.RecordReader, tableFilter *string) ([]driverbase.Ta
 			return nil, err
 		}
 
-		for row := 0; row < names.Len(); row++ {
+		for row := range names.Len() {
 			if names.IsNull(row) {
 				continue
 			}

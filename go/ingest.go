@@ -169,12 +169,12 @@ func (s *statementImpl) insertRecord(ctx context.Context, table string, record a
 	}
 	query.WriteString(") VALUES ")
 
-	for row := 0; row < int(record.NumRows()); row++ {
+	for row := range int(record.NumRows()) {
 		if row > 0 {
 			query.WriteString(", ")
 		}
 		query.WriteByte('(')
-		for column := 0; column < int(record.NumCols()); column++ {
+		for column := range int(record.NumCols()) {
 			if column > 0 {
 				query.WriteString(", ")
 			}
