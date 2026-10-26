@@ -52,6 +52,8 @@ on:
         required: true
       CLICKZETTA_PASSWORD:
         required: true
+      CLICKZETTA_SCHEMA:
+        required: false
 
 concurrency:
   group: ${{ github.repository }}-${{ github.ref }}-ci
@@ -81,14 +83,14 @@ jobs:
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
 
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_call'
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: "checkout remote"
         uses: actions/checkout@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_call'
         with:
           repository: ${{ inputs.repository }}
           ref: ${{ inputs.ref }}
@@ -109,15 +111,52 @@ jobs:
       - name: Test
         working-directory: go
         run: |
-          # Note: Due to protobuf conflict, some tests may fail
-          # Run with -short to skip integration tests
-          go test -v -short ./... || echo "Some tests may fail due to protobuf conflict"
+          go test -v -race -short ./...
+
+      - name: Vet
+        working-directory: go
+        run: |
+          go vet ./...
 
       - name: go mod tidy
         if: runner.os == 'Linux'
         working-directory: go
         run: |
-          go mod tidy --diff || true
+          go mod tidy -diff
+
+  integration:
+    name: Integration Test
+    if: github.event_name == 'workflow_call'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CLICKZETTA_SERVICE: ${{ secrets.CLICKZETTA_SERVICE }}
+      CLICKZETTA_WORKSPACE: ${{ secrets.CLICKZETTA_WORKSPACE }}
+      CLICKZETTA_INSTANCE: ${{ secrets.CLICKZETTA_INSTANCE }}
+      CLICKZETTA_VCLUSTER: ${{ secrets.CLICKZETTA_VCLUSTER }}
+      CLICKZETTA_USERNAME: ${{ secrets.CLICKZETTA_USERNAME }}
+      CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }}
+      CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          cache-dependency-path: go/go.sum
+          check-latest: true
+          go-version-file: go/go.mod
+
+      - name: Test against ClickZetta
+        working-directory: go
+        run: |
+          go test -v -tags=integration ./...
 
   build:
     name: "Build clickzetta/${{ matrix.platform }}_${{ matrix.arch }}"
@@ -127,23 +166,23 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { platform: linux, arch: amd64, runner: ubuntu-latest }
-          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          - { platform: macos, arch: arm64, runner: macos-latest }
-          - { platform: windows, arch: amd64, runner: windows-latest }
+          - { platform: linux, arch: amd64, runner: ubuntu-latest, extension: so }
+          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm, extension: so }
+          - { platform: macos, arch: arm64, runner: macos-latest, extension: dylib }
+          - { platform: windows, arch: amd64, runner: windows-latest, extension: dll }
     permissions:
       contents: read
 
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_call'
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: "checkout remote"
         uses: actions/checkout@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_call'
         with:
           repository: ${{ inputs.repository }}
           ref: ${{ inputs.ref }}
@@ -159,10 +198,15 @@ jobs:
       - name: Build Library
         working-directory: go
         run: |
-          go build -buildmode=c-shared -o libadbc_driver_clickzetta.so ./pkg/
+          mkdir -p build dist
+          library="build/libadbc_driver_clickzetta.${{ matrix.extension }}"
+          go build -tags driverlib -buildmode=c-shared -o "$library" ./pkg/
+          go tool nm "$library" | grep AdbcDriverInit
+          tar -czf "dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz" -C build .
 
       - uses: actions/upload-artifact@v4
         with:
           name: drivers-${{ matrix.platform }}-${{ matrix.arch }}
-          path: "go/libadbc_driver_clickzetta.*"
+          path: "go/dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz"
           retention-days: 2
+          if-no-files-found: error

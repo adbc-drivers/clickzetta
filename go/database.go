@@ -21,6 +21,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 
 	"github.com/adbc-drivers/driverbase-go/driverbase"
 	"github.com/apache/arrow-adbc/go/adbc"
@@ -30,17 +32,17 @@ import (
 type databaseImpl struct {
 	driverbase.DatabaseImplBase
 
-	// Connection parameters
+	mu  sync.RWMutex
 	cfg *goclickzetta.Config
-
-	// Connection pool
-	db           *goclickzetta.ClickzettaConn
-	needsRefresh bool
 }
 
-func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickzetta.ClickzettaConn, error) {
+func (d *databaseImpl) initializeConnection(ctx context.Context) (*goclickzetta.ClickzettaConn, error) {
 	driver := goclickzetta.ClickzettaDriver{}
-	db, err := driver.OpenWithConfig(ctx, *d.cfg)
+	d.mu.RLock()
+	config := cloneConfig(d.cfg)
+	d.mu.RUnlock()
+	config.Service = normalizeServiceURL(config.Service, config.Protocol)
+	db, err := driver.OpenWithConfig(ctx, config)
 	if err != nil {
 		return nil, adbc.Error{
 			Code: adbc.StatusIO,
@@ -51,7 +53,9 @@ func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickze
 	// Test the connection
 	conn := db.(*goclickzetta.ClickzettaConn)
 	if err := conn.Ping(ctx); err != nil {
-		err = errors.Join(db.Close())
+		if closeErr := db.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
 		return nil, adbc.Error{
 			Code: adbc.StatusInternal,
 			Msg:  fmt.Sprintf("failed to ping database: %v", err),
@@ -61,34 +65,60 @@ func (d *databaseImpl) initializeConnectionPool(ctx context.Context) (*goclickze
 	return conn, nil
 }
 
+func cloneConfig(config *goclickzetta.Config) goclickzetta.Config {
+	cloned := *config
+	if config.Params != nil {
+		cloned.Params = make(map[string]*string, len(config.Params))
+		for key, value := range config.Params {
+			if value == nil {
+				cloned.Params[key] = nil
+				continue
+			}
+			clonedValue := *value
+			cloned.Params[key] = &clonedValue
+		}
+	}
+	return cloned
+}
+
+// redactedDSN renders the connection URI for GetOption: the password is left
+// out so the value is safe to log, and parameters with no value are dropped
+// because DSN dereferences every entry.
+func redactedDSN(config *goclickzetta.Config) string {
+	cloned := cloneConfig(config)
+	cloned.Password = ""
+	for key, value := range cloned.Params {
+		if value == nil {
+			delete(cloned.Params, key)
+		}
+	}
+	return goclickzetta.DSN(&cloned)
+}
+
+func normalizeServiceURL(service, protocol string) string {
+	service = strings.TrimRight(service, "/")
+	if service == "" || strings.Contains(service, "://") {
+		return service
+	}
+	protocol = strings.Trim(protocol, ":/")
+	if protocol == "" {
+		protocol = "https"
+	}
+	return protocol + "://" + service
+}
+
 func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 	ctx, span := driverbase.StartSpan(ctx, "databaseImpl.Open", d)
 	defer driverbase.EndSpan(span, nil)
 
-	// Re-initialize the connection pool if needed
-	if d.needsRefresh || d.db == nil {
-		conn, err := d.initializeConnectionPool(ctx)
-		if err != nil {
-			return nil, err
-		}
-
-		// Close the existing connection pool
-		if d.db != nil {
-			err = d.db.Close()
-			if err != nil {
-				return nil, err
-			}
-		}
-
-		d.db = conn
-		d.needsRefresh = false
+	conn, err := d.initializeConnection(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	c := &connectionImpl{
 		ConnectionImplBase: driverbase.NewConnectionImplBase(&d.DatabaseImplBase),
-		conn:               d.db,
-		database:           d.cfg.Workspace,
-		schema:             d.cfg.Schema,
+		conn:               conn,
 	}
 
 	adbcConnection := driverbase.NewConnectionBuilder(c).
@@ -103,18 +133,35 @@ func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 }
 
 func (d *databaseImpl) Close() error {
-	defer func() {
-		d.needsRefresh = true
-		d.db = nil
-	}()
-	if d.db != nil {
-		return d.db.Close()
-	}
-	return nil
+	return d.DatabaseImplBase.Close()
 }
 
 func (d *databaseImpl) GetOption(key string) (string, error) {
-	return d.DatabaseImplBase.GetOption(key)
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	switch key {
+	case adbc.OptionKeyURI:
+		return redactedDSN(d.cfg), nil
+	case OptionService:
+		return d.cfg.Service, nil
+	case OptionWorkspace:
+		return d.cfg.Workspace, nil
+	case OptionInstance:
+		return d.cfg.Instance, nil
+	case OptionVirtualCluster:
+		return d.cfg.VirtualCluster, nil
+	case OptionSchema:
+		return d.cfg.Schema, nil
+	case OptionProtocol:
+		return d.cfg.Protocol, nil
+	case OptionUsername:
+		return d.cfg.UserName, nil
+	case OptionPassword:
+		// Write-only: reading credentials back would let them leak into logs.
+		return "", adbc.Error{Code: adbc.StatusNotFound, Msg: "option " + key + " is write-only"}
+	default:
+		return d.DatabaseImplBase.GetOption(key)
+	}
 }
 
 func (d *databaseImpl) SetOptions(options map[string]string) error {
@@ -127,7 +174,9 @@ func (d *databaseImpl) SetOptions(options map[string]string) error {
 				Msg:  fmt.Sprintf("failed to parse URI: %v", err),
 			}
 		}
+		d.mu.Lock()
 		d.cfg = cfg
+		d.mu.Unlock()
 	}
 
 	// Then apply individual options (can override URI values)
@@ -136,10 +185,6 @@ func (d *databaseImpl) SetOptions(options map[string]string) error {
 			continue // Already handled above
 		}
 		if err := d.SetOption(key, value); err != nil {
-			// Ignore unknown options from base class
-			if adbcErr, ok := err.(adbc.Error); ok && adbcErr.Code == adbc.StatusNotImplemented {
-				continue
-			}
 			return err
 		}
 	}
@@ -147,7 +192,8 @@ func (d *databaseImpl) SetOptions(options map[string]string) error {
 }
 
 func (d *databaseImpl) SetOption(key, value string) error {
-	d.needsRefresh = true
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	switch key {
 	case OptionService:
 		d.cfg.Service = value

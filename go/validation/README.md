@@ -28,8 +28,16 @@
    export CLICKZETTA_SCHEMA=""
    ```
 
-2. Run the tests:
+2. Build the shared library and run the tests from the `go` directory:
 
    ```shell
    pixi run validate
    ```
+
+   The Pixi task creates the platform-specific shared library under `build/`
+   before starting the upstream ADBC driver validation suite.
+
+The upstream native `TIME` cases are excluded because ClickZetta does not expose a
+native SQL `TIME` type. The Go driver maps Arrow `TIME32` and `TIME64` values to
+normalized strings during binding and ingestion; this compatibility mapping is
+covered by Go unit and integration tests instead.

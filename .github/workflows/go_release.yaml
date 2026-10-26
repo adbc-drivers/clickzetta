@@ -73,13 +73,33 @@ jobs:
       - name: Test
         working-directory: go
         run: |
-          go test -v -short ./... || echo "Some tests may fail due to protobuf conflict"
+          go test -v -race -short ./...
+
+      - name: Vet
+        working-directory: go
+        run: |
+          go vet ./...
 
       - name: go mod tidy
         if: runner.os == 'Linux'
         working-directory: go
         run: |
-          go mod tidy --diff || true
+          go mod tidy -diff
+
+      - name: Integration Test
+        if: runner.os == 'Linux' && github.event_name == 'push'
+        working-directory: go
+        env:
+          CLICKZETTA_SERVICE: ${{ secrets.CLICKZETTA_SERVICE }}
+          CLICKZETTA_WORKSPACE: ${{ secrets.CLICKZETTA_WORKSPACE }}
+          CLICKZETTA_INSTANCE: ${{ secrets.CLICKZETTA_INSTANCE }}
+          CLICKZETTA_VCLUSTER: ${{ secrets.CLICKZETTA_VCLUSTER }}
+          CLICKZETTA_USERNAME: ${{ secrets.CLICKZETTA_USERNAME }}
+          CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }}
+          CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }}
+        run: |
+          : "${CLICKZETTA_SERVICE:?CLICKZETTA_SERVICE is required for a release}"
+          go test -v -tags=integration ./...
 
   build:
     name: "Build clickzetta/${{ matrix.platform }}_${{ matrix.arch }}"
@@ -89,10 +109,10 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { platform: linux, arch: amd64, runner: ubuntu-latest }
-          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          - { platform: macos, arch: arm64, runner: macos-latest }
-          - { platform: windows, arch: amd64, runner: windows-latest }
+          - { platform: linux, arch: amd64, runner: ubuntu-latest, extension: so }
+          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm, extension: so }
+          - { platform: macos, arch: arm64, runner: macos-latest, extension: dylib }
+          - { platform: windows, arch: amd64, runner: windows-latest, extension: dll }
     permissions:
       contents: read
 
@@ -111,14 +131,18 @@ jobs:
       - name: Build Library
         working-directory: go
         run: |
-          go build -buildmode=c-shared -o libadbc_driver_clickzetta.so ./pkg/ || go build ./...
+          mkdir -p build dist
+          library="build/libadbc_driver_clickzetta.${{ matrix.extension }}"
+          go build -tags driverlib -buildmode=c-shared -o "$library" ./pkg/
+          go tool nm "$library" | grep AdbcDriverInit
+          tar -czf "dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz" -C build .
 
       - uses: actions/upload-artifact@v4
         with:
           name: drivers-${{ matrix.platform }}-${{ matrix.arch }}
-          path: "go/libadbc_driver_clickzetta.*"
+          path: "go/dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz"
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   release:
     name: "Release"
@@ -136,8 +160,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: "drivers-*"
-          path: "~/drivers"
+          path: drivers
           merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          sha256sum drivers/*.tar.gz > drivers/SHA256SUMS
 
       - name: Release
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
@@ -146,14 +174,15 @@ jobs:
         run: |
           ref=${{ github.ref }}
           tag=${ref#"refs/tags/"}
-          
+
           gh release create $tag \
             --title "ClickZetta ADBC Driver $tag" \
-            --notes "Release of ClickZetta ADBC Driver" \
-            ~/drivers/* || echo "No artifacts to upload"
+            --generate-notes \
+            drivers/*.tar.gz \
+            drivers/SHA256SUMS
 
       - name: Release (dry-run)
         if: github.event_name != 'push' || !startsWith(github.ref, 'refs/tags/')
         run: |
           echo "Dry run - would release with tag go/v1000.0.0"
-          ls -la ~/drivers/ || echo "No drivers built"
+          ls -la drivers/

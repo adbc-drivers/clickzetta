@@ -41,13 +41,13 @@ from adbc_driver_manager import dbapi
 conn = dbapi.connect(
   driver="clickzetta",
   db_kwargs = {
-    "clickzetta.service": "your-service-endpoint",
-    "clickzetta.workspace": "your-workspace",
-    "clickzetta.instance": "your-instance",
-    "clickzetta.vcluster": "your-vcluster",
-    "clickzetta.username": "your-username",
-    "clickzetta.password": "your-password",
-    "clickzetta.schema": "default"
+    "adbc.clickzetta.service": "your-service-endpoint",
+    "adbc.clickzetta.workspace": "your-workspace",
+    "adbc.clickzetta.instance": "your-instance",
+    "adbc.clickzetta.vcluster": "your-vcluster",
+    "username": "your-username",
+    "password": "your-password",
+    "adbc.clickzetta.schema": "default"
   }
 )
 ```
@@ -58,21 +58,21 @@ Note: The example above is for Python using the [adbc-driver-manager](https://py
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `clickzetta.service` | ClickZetta service endpoint | Yes |
-| `clickzetta.workspace` | Workspace name | Yes |
-| `clickzetta.instance` | Instance name | Yes |
-| `clickzetta.vcluster` | Virtual cluster name | Yes |
-| `clickzetta.username` | Username for authentication | Yes |
-| `clickzetta.password` | Password for authentication | Yes |
-| `clickzetta.schema` | Default schema (default: "default") | No |
-| `clickzetta.query.timeout` | Query timeout (e.g., "30s", "5m") | No |
+| `adbc.clickzetta.service` | ClickZetta service endpoint | Yes |
+| `adbc.clickzetta.workspace` | Workspace name | Yes |
+| `adbc.clickzetta.instance` | Instance name | Yes |
+| `adbc.clickzetta.vcluster` | Virtual cluster name | Yes |
+| `username` | Username for authentication | Yes |
+| `password` | Password for authentication | Yes |
+| `adbc.clickzetta.schema` | Default schema | No |
+| `adbc.clickzetta.protocol` | Service protocol override | No |
 
 ### Connection String Format
 
 ClickZetta supports a DSN-style connection string:
 
 ```
-service=<service>&workspace=<workspace>&instance=<instance>&vcluster=<vcluster>&username=<user>&password=<password>&schema=<schema>
+<username>:<password>@<protocol>(<service>)/<schema>?virtualCluster=<vcluster>&workspace=<workspace>&instance=<instance>
 ```
 
 Components:
@@ -90,8 +90,8 @@ Reserved characters in connection string values must be URL-encoded. For example
 
 Examples:
 
-- `service=api.clickzetta.com&workspace=myworkspace&instance=prod&vcluster=default&username=admin&password=secret123`
-- `service=api.clickzetta.com&workspace=myworkspace&instance=prod&vcluster=default&username=admin&password=secret123&schema=analytics`
+- `admin:secret123@https(api.clickzetta.com)/public?virtualCluster=default&workspace=myworkspace&instance=prod`
+- `admin:secret123@https(api.clickzetta.com)/analytics?virtualCluster=default&workspace=myworkspace&instance=prod`
 
 ## Feature & Type Support
 

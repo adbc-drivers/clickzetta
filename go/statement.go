@@ -19,21 +19,21 @@ package clickzetta
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 
 	"github.com/adbc-drivers/driverbase-go/driverbase"
 	"github.com/apache/arrow-adbc/go/adbc"
 	"github.com/apache/arrow-go/v18/arrow"
 	"github.com/apache/arrow-go/v18/arrow/array"
-	"github.com/clickzetta/goclickzetta"
 )
 
 type statementImpl struct {
 	driverbase.StatementImplBase
-	conn     *connectionImpl
-	query    string
-	prepared *goclickzetta.ClickzettaStmt
+	conn          *connectionImpl
+	query         string
+	bound         arrow.RecordBatch
+	boundStream   array.RecordReader
+	ingestOptions driverbase.BulkIngestOptions
 }
 
 func (s *statementImpl) Base() *driverbase.StatementImplBase {
@@ -47,36 +47,71 @@ func (s *statementImpl) Close() error {
 			Code: adbc.StatusInvalidState,
 		}
 	}
-	if s.prepared != nil {
-		if err := s.prepared.Close(); err != nil {
-			return err
-		}
-		s.prepared = nil
-	}
+	s.releaseBinding()
 	s.conn = nil
 	return nil
 }
 
 func (s *statementImpl) SetOption(key, val string) error {
-	// No statement-specific options are supported yet
+	handled, err := s.ingestOptions.SetOption(&s.ErrorHelper, key, val)
+	if handled {
+		if err == nil && key == adbc.OptionKeyIngestTargetTable && val != "" {
+			s.query = ""
+		}
+		return err
+	}
+	if err := s.StatementImplBase.SetOption(key, val); err == nil {
+		return nil
+	}
 	return adbc.Error{
 		Code: adbc.StatusNotImplemented,
 		Msg:  fmt.Sprintf("unsupported statement option: %s", key),
 	}
 }
 
-func (s *statementImpl) SetSqlQuery(query string) error {
-	s.query = query
-	// Reset prepared statement if query changes
-	if s.prepared != nil {
-		if err := s.prepared.Close(); err != nil {
-			return adbc.Error{
-				Code: adbc.StatusInvalidState,
-				Msg:  fmt.Sprintf("failed to close previous prepared statement: %v", err),
-			}
-		}
-		s.prepared = nil
+// Unknown statement options must report NotFound so callers can tell them
+// apart from options that exist but are not supported; the embedded base
+// reports NotImplemented for every key it does not handle itself.
+func unknownStatementOption(key string) error {
+	return adbc.Error{Code: adbc.StatusNotFound, Msg: fmt.Sprintf("unknown statement option: %s", key)}
+}
+
+func (s *statementImpl) GetOption(key string) (string, error) {
+	value, err := s.StatementImplBase.GetOption(key)
+	if err != nil {
+		return "", unknownStatementOption(key)
 	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionBytes(key string) ([]byte, error) {
+	value, err := s.StatementImplBase.GetOptionBytes(key)
+	if err != nil {
+		return nil, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionInt(key string) (int64, error) {
+	value, err := s.StatementImplBase.GetOptionInt(key)
+	if err != nil {
+		return 0, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) GetOptionDouble(key string) (float64, error) {
+	value, err := s.StatementImplBase.GetOptionDouble(key)
+	if err != nil {
+		return 0, unknownStatementOption(key)
+	}
+	return value, nil
+}
+
+func (s *statementImpl) SetSqlQuery(query string) error {
+	s.ingestOptions.Clear()
+	s.releaseBinding()
+	s.query = query
 	return nil
 }
 
@@ -95,42 +130,50 @@ func (s *statementImpl) Prepare(ctx context.Context) error {
 		}
 	}
 
-	stmt, err := s.conn.conn.PrepareContext(ctx, s.query)
-	if err != nil {
-		return adbc.Error{
-			Code: adbc.StatusInvalidState,
-			Msg:  fmt.Sprintf("failed to prepare statement: %v", err),
-		}
-	}
-
-	s.prepared = stmt.(*goclickzetta.ClickzettaStmt)
 	return nil
 }
 
 func (s *statementImpl) ExecuteQuery(ctx context.Context) (array.RecordReader, int64, error) {
-	if s.query == "" {
-		return nil, -1, adbc.Error{
-			Code: adbc.StatusInvalidState,
-			Msg:  "no query set",
-		}
-	}
-
 	if s.conn == nil || s.conn.conn == nil {
 		return nil, -1, adbc.Error{
 			Code: adbc.StatusInvalidState,
 			Msg:  "connection is nil",
 		}
 	}
+	if s.ingestOptions.IsSet() {
+		rows, err := s.executeIngest(ctx)
+		if err != nil {
+			return nil, rows, err
+		}
+		reader, err := array.NewRecordReader(arrow.NewSchema(nil, nil), nil)
+		if err != nil {
+			return nil, rows, adbc.Error{Code: adbc.StatusInternal, Msg: fmt.Sprintf("failed to create empty ingestion result: %v", err)}
+		}
+		return newRefCountedRecordReader(reader), rows, nil
+	}
+	if s.query == "" {
+		return nil, -1, adbc.Error{
+			Code: adbc.StatusInvalidState,
+			Msg:  "no query set",
+		}
+	}
+	if err := s.requireBinding(); err != nil {
+		return nil, -1, err
+	}
+	if s.bound != nil || s.boundStream != nil {
+		defer s.releaseConsumedStream()
+		return s.executeBoundQuery(ctx)
+	}
 
 	// Execute query and get rows (returns arrow RecordReader)
-	reader, err := s.conn.conn.QueryArrowStream(ctx, s.query, nil)
+	reader, err := queryArrowStream(ctx, s.conn.conn, s.query, nil)
 	if err != nil {
 		return nil, -1, adbc.Error{
 			Code: adbc.StatusInternal,
 			Msg:  fmt.Sprintf("failed to execute query: %v", err),
 		}
 	}
-	return reader, -1, nil
+	return newRefCountedRecordReader(reader), -1, nil
 }
 
 func (s *statementImpl) ExecuteUpdate(ctx context.Context) (int64, error) {
@@ -141,49 +184,62 @@ func (s *statementImpl) ExecuteUpdate(ctx context.Context) (int64, error) {
 		}
 	}
 
-	var result sql.Result
-	var err error
+	if s.ingestOptions.IsSet() {
+		return s.executeIngest(ctx)
+	}
 
-	if s.prepared != nil {
-		result, err = s.prepared.ExecContext(ctx, nil)
-	} else if s.query != "" {
-		result, err = s.conn.conn.ExecContext(ctx, s.query, nil)
-	} else {
+	if s.query == "" {
 		return -1, adbc.Error{
 			Code: adbc.StatusInvalidState,
 			Msg:  "no query set",
 		}
 	}
+	if err := s.requireBinding(); err != nil {
+		return -1, err
+	}
+	if s.bound != nil || s.boundStream != nil {
+		defer s.releaseConsumedStream()
+		return s.executeBoundUpdate(ctx)
+	}
 
+	reader, err := queryArrowStream(ctx, s.conn.conn, s.query, nil)
 	if err != nil {
 		return -1, adbc.Error{
 			Code: adbc.StatusInternal,
 			Msg:  fmt.Sprintf("failed to execute update: %v", err),
 		}
 	}
+	reader.Release()
 
-	rowsAffected, err := result.RowsAffected()
-	if err != nil {
-		return -1, adbc.Error{
-			Code: adbc.StatusInternal,
-			Msg:  fmt.Sprintf("failed to get rows affected: %v", err),
-		}
-	}
-
-	return rowsAffected, nil
+	return -1, nil
 }
 
 func (s *statementImpl) Bind(ctx context.Context, values arrow.RecordBatch) error {
-	return adbc.Error{
-		Msg:  "Bind not yet implemented for ClickZetta driver",
-		Code: adbc.StatusNotImplemented,
+	s.releaseBinding()
+	s.bound = values
+	if s.bound != nil {
+		s.bound.Retain()
 	}
+	return nil
 }
 
 func (s *statementImpl) BindStream(ctx context.Context, stream array.RecordReader) error {
-	return adbc.Error{
-		Msg:  "BindStream not yet implemented for ClickZetta driver",
-		Code: adbc.StatusNotImplemented,
+	s.releaseBinding()
+	s.boundStream = stream
+	if s.boundStream != nil {
+		s.boundStream.Retain()
+	}
+	return nil
+}
+
+func (s *statementImpl) releaseBinding() {
+	if s.bound != nil {
+		s.bound.Release()
+		s.bound = nil
+	}
+	if s.boundStream != nil {
+		s.boundStream.Release()
+		s.boundStream = nil
 	}
 }
 

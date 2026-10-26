@@ -21,12 +21,13 @@
 // It can be used to register a driver for database/sql by importing
 // github.com/apache/arrow-adbc/go/adbc/sqldriver and running:
 //
-//	sql.Register("clickzetta", sqldriver.Driver{clickzetta.Driver{}})
+//	sql.Register("clickzetta", sqldriver.Driver{Driver: clickzetta.NewDriver(memory.DefaultAllocator)})
 package clickzetta
 
 import (
 	"context"
 	"runtime/debug"
+	"strings"
 
 	"github.com/adbc-drivers/driverbase-go/driverbase"
 	"github.com/apache/arrow-adbc/go/adbc"
@@ -47,16 +48,18 @@ const (
 )
 
 var (
-	infoVendorVersion string
+	infoVendorVersion      string
+	infoDriverArrowVersion string
 )
 
 func init() {
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
-			switch dep.Path {
-			// Add vendor-specific dependency path here if needed
-			case "github.com/clickzetta/goclickzetta":
+			switch {
+			case dep.Path == "github.com/clickzetta/goclickzetta":
 				infoVendorVersion = dep.Version
+			case strings.HasPrefix(dep.Path, "github.com/apache/arrow-go/"):
+				infoDriverArrowVersion = dep.Version
 			}
 		}
 	}
@@ -69,6 +72,14 @@ type driverImpl struct {
 // NewDriver creates a new ClickZetta driver using the given Arrow allocator.
 func NewDriver(alloc memory.Allocator) adbc.Driver {
 	info := driverbase.DefaultDriverInfo("ClickZetta")
+	if err := info.RegisterInfoCode(adbc.InfoDriverVersion, "unknown"); err != nil {
+		panic(err)
+	}
+	if infoDriverArrowVersion != "" {
+		if err := info.RegisterInfoCode(adbc.InfoDriverArrowVersion, infoDriverArrowVersion); err != nil {
+			panic(err)
+		}
+	}
 	if infoVendorVersion != "" {
 		if err := info.RegisterInfoCode(adbc.InfoVendorVersion, infoVendorVersion); err != nil {
 			panic(err)

@@ -27,6 +27,7 @@ import (
 	"github.com/apache/arrow-adbc/go/adbc"
 	"github.com/apache/arrow-adbc/go/adbc/validation"
 	"github.com/apache/arrow-go/v18/arrow"
+	"github.com/apache/arrow-go/v18/arrow/array"
 	"github.com/apache/arrow-go/v18/arrow/memory"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,8 +35,11 @@ import (
 )
 
 type ClickZettaQuirks struct {
-	mem *memory.CheckedAllocator
-	uri string
+	mem      *memory.CheckedAllocator
+	uri      string
+	catalog  string
+	dbSchema string
+	metadata map[adbc.InfoCode]any
 }
 
 func (q *ClickZettaQuirks) SetupDriver(t *testing.T) adbc.Driver {
@@ -111,7 +115,7 @@ func (q *ClickZettaQuirks) CreateSampleTable(tableName string, r arrow.RecordBat
 	b.WriteString(quoteTblName(tableName))
 	b.WriteString(" (")
 
-	for i := 0; i < int(r.NumCols()); i++ {
+	for i := range int(r.NumCols()) {
 		if i != 0 {
 			b.WriteString(", ")
 		}
@@ -142,9 +146,9 @@ func (q *ClickZettaQuirks) insertDataRows(stmt adbc.Statement, tableName string,
 		return nil
 	}
 
-	for row := 0; row < int(r.NumRows()); row++ {
+	for row := range int(r.NumRows()) {
 		var values []string
-		for col := 0; col < int(r.NumCols()); col++ {
+		for col := range int(r.NumCols()) {
 			column := r.Column(col)
 			if column.IsNull(row) {
 				values = append(values, "NULL")
@@ -224,48 +228,16 @@ func (q *ClickZettaQuirks) SupportsTransactions() bool                  { return
 func (q *ClickZettaQuirks) SupportsGetParameterSchema() bool            { return false }
 func (q *ClickZettaQuirks) SupportsDynamicParameterBinding() bool       { return false }
 func (q *ClickZettaQuirks) SupportsErrorIngestIncompatibleSchema() bool { return false }
-func (q *ClickZettaQuirks) Catalog() string                             { return "mock" }
-func (q *ClickZettaQuirks) DBSchema() string                            { return "mock" }
+func (q *ClickZettaQuirks) Catalog() string                             { return q.catalog }
+func (q *ClickZettaQuirks) DBSchema() string                            { return q.dbSchema }
 
 func (q *ClickZettaQuirks) GetMetadata(code adbc.InfoCode) interface{} {
-	switch code {
-	case adbc.InfoDriverName:
-		return "ADBC Driver for ClickZetta"
-	case adbc.InfoDriverVersion:
-		return "(unknown or development build)"
-	case adbc.InfoDriverArrowVersion:
-		return "(unknown or development build)"
-	case adbc.InfoVendorVersion:
-		return "(unknown or development build)"
-	case adbc.InfoVendorArrowVersion:
-		return "(unknown or development build)"
-	case adbc.InfoDriverADBCVersion:
-		return adbc.AdbcVersion1_1_0
-	case adbc.InfoVendorName:
-		return "ClickZetta"
-	}
-	return nil
+	return q.metadata[code]
 }
 
+// SampleTableSchemaMetadata returns no per-column metadata: GetTableSchema
+// reports names, types and nullability only, which is all DESC TABLE provides.
 func (q *ClickZettaQuirks) SampleTableSchemaMetadata(tblName string, dt arrow.DataType) arrow.Metadata {
-	switch dt.ID() {
-	case arrow.STRING:
-		return arrow.MetadataFrom(map[string]string{
-			"DATA_TYPE": "STRING", "PRIMARY_KEY": "N",
-		})
-	case arrow.INT64:
-		return arrow.MetadataFrom(map[string]string{
-			"DATA_TYPE": "BIGINT", "PRIMARY_KEY": "N",
-		})
-	case arrow.FLOAT64:
-		return arrow.MetadataFrom(map[string]string{
-			"DATA_TYPE": "DOUBLE", "PRIMARY_KEY": "N",
-		})
-	case arrow.BOOL:
-		return arrow.MetadataFrom(map[string]string{
-			"DATA_TYPE": "BOOLEAN", "PRIMARY_KEY": "N",
-		})
-	}
 	return arrow.Metadata{}
 }
 
@@ -281,11 +253,70 @@ func withQuirks(t *testing.T, fn func(*ClickZettaQuirks)) {
 		t.Skip("CLICKZETTA_URI not defined, skipping ClickZetta driver tests")
 	}
 
-	q := &ClickZettaQuirks{
-		uri: uri,
-	}
+	q := &ClickZettaQuirks{uri: uri}
+	q.catalog, q.dbSchema, q.metadata = probeDriver(t, uri)
 
 	fn(q)
+}
+
+// probeDriver reads the namespace and driver info from a live connection, so
+// the quirks report what the driver actually does instead of hardcoded values.
+func probeDriver(t *testing.T, uri string) (string, string, map[adbc.InfoCode]any) {
+	t.Helper()
+
+	drv := clickzetta.NewDriver(memory.DefaultAllocator)
+	db, err := drv.NewDatabase(map[string]string{adbc.OptionKeyURI: uri})
+	require.NoError(t, err)
+	defer validation.CheckedClose(t, db)
+
+	ctx := context.Background()
+	cnxn, err := db.Open(ctx)
+	require.NoError(t, err)
+	defer validation.CheckedClose(t, cnxn)
+
+	getset, ok := cnxn.(adbc.GetSetOptions)
+	require.True(t, ok, "connection does not expose ADBC option access")
+	catalog, err := getset.GetOption(adbc.OptionKeyCurrentCatalog)
+	require.NoError(t, err)
+	dbSchema, err := getset.GetOption(adbc.OptionKeyCurrentDbSchema)
+	require.NoError(t, err)
+
+	codes := []adbc.InfoCode{
+		adbc.InfoDriverName,
+		adbc.InfoDriverVersion,
+		adbc.InfoDriverArrowVersion,
+		adbc.InfoDriverADBCVersion,
+		adbc.InfoVendorName,
+		adbc.InfoVendorVersion,
+		adbc.InfoVendorArrowVersion,
+	}
+	rdr, err := cnxn.GetInfo(ctx, codes)
+	require.NoError(t, err)
+	defer rdr.Release()
+
+	metadata := make(map[adbc.InfoCode]any, len(codes))
+	for rdr.Next() {
+		record := rdr.RecordBatch()
+		codeColumn := record.Column(0).(*array.Uint32)
+		values := record.Column(1).(*array.DenseUnion)
+		for row := 0; row < int(record.NumRows()); row++ {
+			child := values.Field(values.ChildID(row))
+			offset := int(values.ValueOffset(row))
+			if child.IsNull(offset) {
+				continue
+			}
+			code := adbc.InfoCode(codeColumn.Value(row))
+			switch child := child.(type) {
+			case *array.String:
+				metadata[code] = child.Value(offset)
+			case *array.Int64:
+				metadata[code] = child.Value(offset)
+			}
+		}
+	}
+	require.NoError(t, rdr.Err())
+
+	return catalog, dbSchema, metadata
 }
 
 func TestValidation(t *testing.T) {
@@ -564,6 +595,18 @@ func (suite *ClickZettaTests) TestDecimalTypes() {
 func TestDriverCreation(t *testing.T) {
 	drv := clickzetta.NewDriver(memory.DefaultAllocator)
 	assert.NotNil(t, drv)
+}
+
+func TestDatabaseCreationRejectsUnknownOption(t *testing.T) {
+	drv := clickzetta.NewDriver(memory.DefaultAllocator)
+
+	db, err := drv.NewDatabase(map[string]string{"clickzetta.unknown": "value"})
+	require.Error(t, err)
+	assert.Nil(t, db)
+
+	var adbcErr adbc.Error
+	require.ErrorAs(t, err, &adbcErr)
+	assert.Equal(t, adbc.StatusNotImplemented, adbcErr.Code)
 }
 
 func TestDatabaseCreationWithURI(t *testing.T) {
