@@ -1,3 +1,19 @@
+<!--
+  Copyright (c) 2025 ADBC Drivers Contributors
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+
 # ClickZetta ADBC Driver for Go
 
 This is an ADBC (Arrow Database Connectivity) driver for ClickZetta Lakehouse, built using the [goclickzetta](https://github.com/clickzetta/goclickzetta) driver.
@@ -209,15 +225,22 @@ See [validation/README.md](validation/README.md) for instructions on running the
 
 ```
 clickzetta/go/
-├── driver.go           # Driver entry point
+├── driver.go           # Driver entry point (cgo exports)
 ├── database.go         # Database options and connection creation
-├── connection.go       # Connection implementation
-├── statement.go        # Statement execution
+├── connection.go       # Connection implementation and catalog/schema switching
+├── statement.go        # Statement lifecycle and query/ingest/bind modes
+├── binding.go          # Parameter binding and placeholder replacement
+├── ingest.go           # Bulk ingestion (CREATE + INSERT via RecordReader)
+├── metadata.go         # GetObjects, GetTableSchema, catalog introspection
+├── query.go            # Query execution and Arrow result conversion
+├── record_reader.go    # RecordReader for streaming query results
+├── pkg/
+│   └── driver.go       # C shared library entry point (AdbcDriverInit)
 ├── docs/
-│   └── clickzetta.md   # Driver documentation
+│   └── clickzetta.md   # Driver documentation for adbc-drivers.org
 └── validation/
-    ├── pixi.toml       # Validation environment
-    └── tests/          # Python validation tests
+    ├── pixi.toml       # Python validation environment
+    └── tests/          # Upstream ADBC driver validation suite
 ```
 
 ## License

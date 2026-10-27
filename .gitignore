@@ -8,6 +8,11 @@
 # Test binary
 *.test
 
+# Environment files (may contain credentials)
+.env
+.env.*
+!.env.example
+
 # Output of go coverage tool
 *.out
 

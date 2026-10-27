@@ -19,7 +19,7 @@
 All notable changes are documented in this file. The project follows Semantic
 Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
-## Unreleased
+## [0.1.0] - 2026-10-27
 
 ### Added
 
@@ -50,3 +50,5 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
   precision above 38, and negative decimal scale are rejected before any DDL.
 - Unknown statement options report `NotFound`; creating an existing table
   and appending mismatched columns report `AlreadyExists`.
+
+[0.1.0]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0
