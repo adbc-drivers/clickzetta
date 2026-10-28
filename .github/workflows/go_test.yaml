@@ -101,7 +101,10 @@ jobs:
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
-          go-version-file: go/go.mod
+          # Use explicit version instead of go-version-file because go.mod contains
+          # three-segment version (1.25.5) inherited from upstream driverbase-go,
+          # which setup-go v5 doesn't recognize
+          go-version: '1.25'
 
       - name: Build
         working-directory: go
@@ -193,7 +196,10 @@ jobs:
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
-          go-version-file: go/go.mod
+          # Use explicit version instead of go-version-file because go.mod contains
+          # three-segment version (1.25.5) inherited from upstream driverbase-go,
+          # which setup-go v5 doesn't recognize
+          go-version: '1.25'
 
       - name: Build Library
         working-directory: go
