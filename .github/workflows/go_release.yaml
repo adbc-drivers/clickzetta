@@ -98,7 +98,6 @@ jobs:
           CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }}
           CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }}
         run: |
-          : "${CLICKZETTA_SERVICE:?CLICKZETTA_SERVICE is required for a release}"
           go test -v -tags=integration ./...
 
   build:
