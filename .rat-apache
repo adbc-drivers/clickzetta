@@ -1,0 +1,13 @@
+# Apache RAT configuration
+# See: https://creadur.apache.org/rat/
+
+# License families to approve
+AL    Apache License 2.0
+
+# Custom license matchers (if needed)
+# Add custom patterns here
+
+# Notes:
+# - Run with: java -jar apache-rat-*.jar -E .rat-excludes -d .
+# - Or use Maven/Gradle RAT plugin
+# - Files not matching approved licenses will be reported
