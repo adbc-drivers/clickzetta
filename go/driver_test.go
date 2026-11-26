@@ -24,8 +24,10 @@ import (
 	"testing"
 
 	clickzetta "github.com/adbc-drivers/clickzetta/go"
+	"github.com/adbc-drivers/driverbase-go/driverbase"
+	"github.com/adbc-drivers/driverbase-go/testutil"
+	"github.com/adbc-drivers/driverbase-go/validation"
 	"github.com/apache/arrow-adbc/go/adbc"
-	"github.com/apache/arrow-adbc/go/adbc/validation"
 	"github.com/apache/arrow-go/v18/arrow"
 	"github.com/apache/arrow-go/v18/arrow/array"
 	"github.com/apache/arrow-go/v18/arrow/memory"
@@ -42,12 +44,12 @@ type ClickZettaQuirks struct {
 	metadata map[adbc.InfoCode]any
 }
 
-func (q *ClickZettaQuirks) SetupDriver(t *testing.T) adbc.Driver {
+func (q *ClickZettaQuirks) SetupDriver(t *testing.T) driverbase.DriverWithContext {
 	q.mem = memory.NewCheckedAllocator(memory.DefaultAllocator)
 	return clickzetta.NewDriver(q.mem)
 }
 
-func (q *ClickZettaQuirks) TearDownDriver(t *testing.T, _ adbc.Driver) {
+func (q *ClickZettaQuirks) TearDownDriver(t *testing.T, _ driverbase.DriverWithContext) {
 	q.mem.AssertSize(t, 0)
 }
 
@@ -91,24 +93,25 @@ func quoteTblName(name string) string {
 }
 
 func (q *ClickZettaQuirks) CreateSampleTable(tableName string, r arrow.RecordBatch) error {
+	ctx := context.Background()
 	drv := clickzetta.NewDriver(q.mem)
-	db, err := drv.NewDatabase(q.DatabaseOptions())
+	db, err := drv.NewDatabaseWithContext(ctx, q.DatabaseOptions())
 	if err != nil {
 		return err
 	}
-	defer func() { _ = db.Close() }()
+	defer func() { _ = db.Close(ctx) }()
 
-	cnxn, err := db.Open(context.Background())
+	cnxn, err := db.Open(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = cnxn.Close() }()
+	defer func() { _ = cnxn.Close(ctx) }()
 
-	stmt, err := cnxn.NewStatement()
+	stmt, err := cnxn.NewStatement(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = stmt.Close() }()
+	defer func() { _ = stmt.Close(ctx) }()
 
 	var b strings.Builder
 	b.WriteString("CREATE TABLE IF NOT EXISTS ")
@@ -127,10 +130,10 @@ func (q *ClickZettaQuirks) CreateSampleTable(tableName string, r arrow.RecordBat
 
 	b.WriteString(")")
 
-	if err := stmt.SetSqlQuery(b.String()); err != nil {
+	if err := stmt.SetSqlQuery(ctx, b.String()); err != nil {
 		return err
 	}
-	if _, err := stmt.ExecuteUpdate(context.Background()); err != nil {
+	if _, err := stmt.ExecuteUpdate(ctx); err != nil {
 		return err
 	}
 
@@ -138,10 +141,10 @@ func (q *ClickZettaQuirks) CreateSampleTable(tableName string, r arrow.RecordBat
 		return nil
 	}
 
-	return q.insertDataRows(stmt, tableName, r)
+	return q.insertDataRows(ctx, stmt, tableName, r)
 }
 
-func (q *ClickZettaQuirks) insertDataRows(stmt adbc.Statement, tableName string, r arrow.RecordBatch) error {
+func (q *ClickZettaQuirks) insertDataRows(ctx context.Context, stmt adbc.StatementWithContext, tableName string, r arrow.RecordBatch) error {
 	if r.NumRows() == 0 {
 		return nil
 	}
@@ -160,10 +163,10 @@ func (q *ClickZettaQuirks) insertDataRows(stmt adbc.Statement, tableName string,
 		querySQL := fmt.Sprintf("INSERT INTO %s VALUES (%s)",
 			quoteTblName(tableName), strings.Join(values, ", "))
 
-		if err := stmt.SetSqlQuery(querySQL); err != nil {
+		if err := stmt.SetSqlQuery(ctx, querySQL); err != nil {
 			return err
 		}
-		if _, err := stmt.ExecuteUpdate(context.Background()); err != nil {
+		if _, err := stmt.ExecuteUpdate(ctx); err != nil {
 			return err
 		}
 	}
@@ -196,22 +199,23 @@ func (q *ClickZettaQuirks) getSimpleTestValue(dataType arrow.DataType, row int) 
 	}
 }
 
-func (q *ClickZettaQuirks) DropTable(cnxn adbc.Connection, tblname string) error {
-	stmt, err := cnxn.NewStatement()
+func (q *ClickZettaQuirks) DropTable(cnxn adbc.ConnectionWithContext, tblname string) error {
+	ctx := context.Background()
+	stmt, err := cnxn.NewStatement(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() {
-		if err = stmt.Close(); err != nil {
+		if err = stmt.Close(ctx); err != nil {
 			panic(err)
 		}
 	}()
 
-	if err = stmt.SetSqlQuery(`DROP TABLE IF EXISTS ` + quoteTblName(tblname)); err != nil {
+	if err = stmt.SetSqlQuery(ctx, `DROP TABLE IF EXISTS `+quoteTblName(tblname)); err != nil {
 		return err
 	}
 
-	_, err = stmt.ExecuteUpdate(context.Background())
+	_, err = stmt.ExecuteUpdate(ctx)
 	return err
 }
 
@@ -221,6 +225,7 @@ func (q *ClickZettaQuirks) SupportsBulkIngest(mode string) bool         { return
 func (q *ClickZettaQuirks) SupportsConcurrentStatements() bool          { return true }
 func (q *ClickZettaQuirks) SupportsCurrentCatalogSchema() bool          { return true }
 func (q *ClickZettaQuirks) SupportsExecuteSchema() bool                 { return false }
+func (q *ClickZettaQuirks) SupportsGetTableSchema() bool                { return true }
 func (q *ClickZettaQuirks) SupportsGetSetOptions() bool                 { return true }
 func (q *ClickZettaQuirks) SupportsPartitionedData() bool               { return false }
 func (q *ClickZettaQuirks) SupportsStatistics() bool                    { return false }
@@ -265,20 +270,20 @@ func probeDriver(t *testing.T, uri string) (string, string, map[adbc.InfoCode]an
 	t.Helper()
 
 	drv := clickzetta.NewDriver(memory.DefaultAllocator)
-	db, err := drv.NewDatabase(map[string]string{adbc.OptionKeyURI: uri})
+	db, err := drv.NewDatabaseWithContext(t.Context(), map[string]string{adbc.OptionKeyURI: uri})
 	require.NoError(t, err)
-	defer validation.CheckedClose(t, db)
+	defer testutil.CheckedCloseWithContext(t, db, context.Background())
 
 	ctx := context.Background()
 	cnxn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer validation.CheckedClose(t, cnxn)
+	defer testutil.CheckedCloseWithContext(t, cnxn, context.Background())
 
-	getset, ok := cnxn.(adbc.GetSetOptions)
+	getset, ok := cnxn.(adbc.GetSetOptionsWithContext)
 	require.True(t, ok, "connection does not expose ADBC option access")
-	catalog, err := getset.GetOption(adbc.OptionKeyCurrentCatalog)
+	catalog, err := getset.GetOption(ctx, adbc.OptionKeyCurrentCatalog)
 	require.NoError(t, err)
-	dbSchema, err := getset.GetOption(adbc.OptionKeyCurrentDbSchema)
+	dbSchema, err := getset.GetOption(ctx, adbc.OptionKeyCurrentDbSchema)
 	require.NoError(t, err)
 
 	codes := []adbc.InfoCode{
@@ -338,20 +343,20 @@ func TestClickZettaWithURI(t *testing.T) {
 		drv := q.SetupDriver(t)
 		defer q.TearDownDriver(t, drv)
 
-		db, err := drv.NewDatabase(q.DatabaseOptions())
+		db, err := drv.NewDatabaseWithContext(t.Context(), q.DatabaseOptions())
 		require.NoError(t, err)
-		defer validation.CheckedClose(t, db)
+		defer testutil.CheckedCloseWithContext(t, db, context.Background())
 
 		ctx := context.Background()
 		cnxn, err := db.Open(ctx)
 		require.NoError(t, err)
-		defer validation.CheckedClose(t, cnxn)
+		defer testutil.CheckedCloseWithContext(t, cnxn, context.Background())
 
-		stmt, err := cnxn.NewStatement()
+		stmt, err := cnxn.NewStatement(t.Context())
 		require.NoError(t, err)
-		defer validation.CheckedClose(t, stmt)
+		defer testutil.CheckedCloseWithContext(t, stmt, context.Background())
 
-		require.NoError(t, stmt.SetSqlQuery("SELECT 1 as test_col"))
+		require.NoError(t, stmt.SetSqlQuery(t.Context(), "SELECT 1 as test_col"))
 		rdr, _, err := stmt.ExecuteQuery(ctx)
 		require.NoError(t, err)
 		defer rdr.Release()
@@ -374,28 +379,28 @@ type ClickZettaTests struct {
 	Quirks *ClickZettaQuirks
 
 	ctx    context.Context
-	driver adbc.Driver
-	db     adbc.Database
-	cnxn   adbc.Connection
-	stmt   adbc.Statement
+	driver driverbase.DriverWithContext
+	db     adbc.DatabaseWithContext
+	cnxn   adbc.ConnectionWithContext
+	stmt   adbc.StatementWithContext
 }
 
 func (suite *ClickZettaTests) SetupTest() {
 	var err error
 	suite.ctx = context.Background()
 	suite.driver = suite.Quirks.SetupDriver(suite.T())
-	suite.db, err = suite.driver.NewDatabase(suite.Quirks.DatabaseOptions())
+	suite.db, err = suite.driver.NewDatabaseWithContext(suite.ctx, suite.Quirks.DatabaseOptions())
 	suite.NoError(err)
 	suite.cnxn, err = suite.db.Open(suite.ctx)
 	suite.NoError(err)
-	suite.stmt, err = suite.cnxn.NewStatement()
+	suite.stmt, err = suite.cnxn.NewStatement(suite.ctx)
 	suite.NoError(err)
 }
 
 func (suite *ClickZettaTests) TearDownTest() {
-	validation.CheckedClose(suite.T(), suite.stmt)
-	validation.CheckedClose(suite.T(), suite.cnxn)
-	validation.CheckedClose(suite.T(), suite.db)
+	testutil.CheckedCloseWithContext(suite.T(), suite.stmt, suite.ctx)
+	testutil.CheckedCloseWithContext(suite.T(), suite.cnxn, suite.ctx)
+	testutil.CheckedCloseWithContext(suite.T(), suite.db, suite.ctx)
 	suite.Quirks.TearDownDriver(suite.T(), suite.driver)
 	suite.cnxn = nil
 	suite.db = nil
@@ -410,19 +415,19 @@ func (suite *ClickZettaTests) TestNewDatabaseWithOptions() {
 
 	t.Run("WithURI", func(t *testing.T) {
 		dbOptions := suite.Quirks.DatabaseOptions()
-		db, err := drv.NewDatabase(dbOptions)
+		db, err := drv.NewDatabaseWithContext(t.Context(), dbOptions)
 		suite.NoError(err)
 		suite.NotNil(db)
 		cnxn, err := db.Open(suite.ctx)
 		suite.NoError(err)
 		suite.NotNil(cnxn)
-		defer validation.CheckedClose(suite.T(), cnxn)
-		defer validation.CheckedClose(suite.T(), db)
+		defer testutil.CheckedCloseWithContext(suite.T(), cnxn, suite.ctx)
+		defer testutil.CheckedCloseWithContext(suite.T(), db, suite.ctx)
 	})
 }
 
 func (suite *ClickZettaTests) TestConnectionOptions() {
-	suite.Require().NoError(suite.stmt.SetSqlQuery("SELECT 1 as test_col"))
+	suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, "SELECT 1 as test_col"))
 	rdr, n, err := suite.stmt.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err)
 	defer rdr.Release()
@@ -438,7 +443,7 @@ func (suite *ClickZettaTests) TestConnectionOptions() {
 }
 
 func (suite *ClickZettaTests) TestBasicDataTypes() {
-	suite.Require().NoError(suite.stmt.SetSqlQuery(`
+	suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, `
 		SELECT
 			CAST(42 AS BIGINT) as bigint_col,
 			CAST(3.14 AS DOUBLE) as double_col,
@@ -465,7 +470,7 @@ func (suite *ClickZettaTests) TestBasicDataTypes() {
 }
 
 func (suite *ClickZettaTests) TestStatementEmptyResultSet() {
-	suite.NoError(suite.stmt.SetSqlQuery("SELECT 1 WHERE 1=0"))
+	suite.NoError(suite.stmt.SetSqlQuery(suite.ctx, "SELECT 1 WHERE 1=0"))
 
 	rdr, n, err := suite.stmt.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err)
@@ -477,12 +482,12 @@ func (suite *ClickZettaTests) TestStatementEmptyResultSet() {
 }
 
 func (suite *ClickZettaTests) TestConcurrentStatements() {
-	stmt2, err := suite.cnxn.NewStatement()
+	stmt2, err := suite.cnxn.NewStatement(suite.ctx)
 	suite.Require().NoError(err)
-	defer validation.CheckedClose(suite.T(), stmt2)
+	defer testutil.CheckedCloseWithContext(suite.T(), stmt2, suite.ctx)
 
-	suite.Require().NoError(suite.stmt.SetSqlQuery("SELECT 1 as col1"))
-	suite.Require().NoError(stmt2.SetSqlQuery("SELECT 2 as col2"))
+	suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, "SELECT 1 as col1"))
+	suite.Require().NoError(stmt2.SetSqlQuery(suite.ctx, "SELECT 2 as col2"))
 
 	rdr1, n1, err1 := suite.stmt.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err1)
@@ -508,18 +513,18 @@ func (suite *ClickZettaTests) TestConcurrentStatements() {
 func (suite *ClickZettaTests) TestConnectionManagement() {
 	cnxn2, err := suite.db.Open(suite.ctx)
 	suite.Require().NoError(err)
-	defer validation.CheckedClose(suite.T(), cnxn2)
+	defer testutil.CheckedCloseWithContext(suite.T(), cnxn2, suite.ctx)
 
-	stmt1, err := suite.cnxn.NewStatement()
+	stmt1, err := suite.cnxn.NewStatement(suite.ctx)
 	suite.Require().NoError(err)
-	defer validation.CheckedClose(suite.T(), stmt1)
+	defer testutil.CheckedCloseWithContext(suite.T(), stmt1, suite.ctx)
 
-	stmt2, err := cnxn2.NewStatement()
+	stmt2, err := cnxn2.NewStatement(suite.ctx)
 	suite.Require().NoError(err)
-	defer validation.CheckedClose(suite.T(), stmt2)
+	defer testutil.CheckedCloseWithContext(suite.T(), stmt2, suite.ctx)
 
-	suite.Require().NoError(stmt1.SetSqlQuery("SELECT 'connection1' as source"))
-	suite.Require().NoError(stmt2.SetSqlQuery("SELECT 'connection2' as source"))
+	suite.Require().NoError(stmt1.SetSqlQuery(suite.ctx, "SELECT 'connection1' as source"))
+	suite.Require().NoError(stmt2.SetSqlQuery(suite.ctx, "SELECT 'connection2' as source"))
 
 	rdr1, _, err := stmt1.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err)
@@ -536,13 +541,13 @@ func (suite *ClickZettaTests) TestConnectionManagement() {
 // TestErrorHandling validates proper error handling for invalid SQL and missing tables.
 func (suite *ClickZettaTests) TestErrorHandling() {
 	suite.Run("InvalidSQL", func() {
-		suite.Require().NoError(suite.stmt.SetSqlQuery("INVALID SQL SYNTAX"))
+		suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, "INVALID SQL SYNTAX"))
 		_, _, err := suite.stmt.ExecuteQuery(suite.ctx)
 		suite.Error(err, "Should return error for invalid SQL")
 	})
 
 	suite.Run("NonExistentTable", func() {
-		suite.Require().NoError(suite.stmt.SetSqlQuery("SELECT * FROM non_existent_table_12345"))
+		suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, "SELECT * FROM non_existent_table_12345"))
 		_, _, err := suite.stmt.ExecuteQuery(suite.ctx)
 		suite.Error(err, "Should return error for non-existent table")
 	})
@@ -551,7 +556,7 @@ func (suite *ClickZettaTests) TestErrorHandling() {
 func (suite *ClickZettaTests) TestTimestampPrecision() {
 	query := "SELECT CAST('2023-01-01 12:00:00.123456' AS TIMESTAMP) as ts_col"
 
-	suite.Require().NoError(suite.stmt.SetSqlQuery(query))
+	suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, query))
 	rdr, n, err := suite.stmt.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err)
 	defer rdr.Release()
@@ -573,7 +578,7 @@ func (suite *ClickZettaTests) TestTimestampPrecision() {
 func (suite *ClickZettaTests) TestDecimalTypes() {
 	query := "SELECT CAST(123.45 AS DECIMAL(10,2)) as decimal_col, CAST(999.999 AS DECIMAL(6,3)) as decimal_col2"
 
-	suite.Require().NoError(suite.stmt.SetSqlQuery(query))
+	suite.Require().NoError(suite.stmt.SetSqlQuery(suite.ctx, query))
 	rdr, n, err := suite.stmt.ExecuteQuery(suite.ctx)
 	suite.Require().NoError(err)
 	defer rdr.Release()
@@ -600,7 +605,7 @@ func TestDriverCreation(t *testing.T) {
 func TestDatabaseCreationRejectsUnknownOption(t *testing.T) {
 	drv := clickzetta.NewDriver(memory.DefaultAllocator)
 
-	db, err := drv.NewDatabase(map[string]string{"clickzetta.unknown": "value"})
+	db, err := drv.NewDatabaseWithContext(t.Context(), map[string]string{"clickzetta.unknown": "value"})
 	require.Error(t, err)
 	assert.Nil(t, db)
 
@@ -621,9 +626,9 @@ func TestDatabaseCreationWithURI(t *testing.T) {
 		adbc.OptionKeyURI: uri,
 	}
 
-	db, err := drv.NewDatabase(opts)
+	db, err := drv.NewDatabaseWithContext(t.Context(), opts)
 	require.NoError(t, err)
 	assert.NotNil(t, db)
 
-	defer validation.CheckedClose(t, db)
+	defer testutil.CheckedCloseWithContext(t, db, context.Background())
 }

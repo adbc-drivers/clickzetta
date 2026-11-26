@@ -40,6 +40,9 @@ updates:
         patterns:
           - "github.com/apache/arrow-go/*"
           - "github.com/apache/arrow-adbc/*"
+          # driverbase-go is built against a specific arrow-adbc API, so it
+          # must move in the same pull request.
+          - "github.com/adbc-drivers/driverbase-go/*"
     open-pull-requests-limit: 5
     schedule:
       interval: "weekly"

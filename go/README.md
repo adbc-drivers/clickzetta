@@ -48,7 +48,7 @@ func main() {
     driver := clickzetta.NewDriver(alloc)
 
     // Create database with connection options
-    db, err := driver.NewDatabase(map[string]string{
+    db, err := driver.NewDatabaseWithContext(ctx, map[string]string{
         clickzetta.OptionService:   "your-service",
         clickzetta.OptionWorkspace: "your-workspace",
         clickzetta.OptionInstance:  "your-instance",
@@ -60,24 +60,24 @@ func main() {
     if err != nil {
         log.Fatal(err)
     }
-    defer db.Close()
+    defer db.Close(ctx)
 
     // Open connection
     conn, err := db.Open(ctx)
     if err != nil {
         log.Fatal(err)
     }
-    defer conn.Close()
+    defer conn.Close(ctx)
 
     // Create statement
-    stmt, err := conn.NewStatement()
+    stmt, err := conn.NewStatement(ctx)
     if err != nil {
         log.Fatal(err)
     }
-    defer stmt.Close()
+    defer stmt.Close(ctx)
 
     // Execute query
-    if err := stmt.SetSqlQuery("SELECT * FROM my_table LIMIT 10"); err != nil {
+    if err := stmt.SetSqlQuery(ctx, "SELECT * FROM my_table LIMIT 10"); err != nil {
         log.Fatal(err)
     }
 
@@ -89,49 +89,9 @@ func main() {
 
     // Process results
     for reader.Next() {
-        record := reader.Record()
+        record := reader.RecordBatch()
         fmt.Printf("Got %d rows\n", record.NumRows())
     }
-}
-```
-
-### Using with database/sql
-
-```go
-package main
-
-import (
-    "database/sql"
-    "log"
-
-    clickzetta "github.com/adbc-drivers/clickzetta/go"
-    "github.com/apache/arrow-adbc/go/adbc/sqldriver"
-    "github.com/apache/arrow-go/v18/arrow/memory"
-)
-
-func init() {
-    // Register the driver
-    sql.Register("clickzetta-adbc", sqldriver.Driver{
-        Driver: clickzetta.NewDriver(memory.NewGoAllocator()),
-    })
-}
-
-func main() {
-    // Connect using DSN
-    db, err := sql.Open("clickzetta-adbc",
-        "your-user:your-password@https(your-service)/your-schema?virtualCluster=your-vcluster&workspace=your-workspace&instance=your-instance")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer db.Close()
-
-    rows, err := db.Query("SELECT * FROM my_table LIMIT 10")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer rows.Close()
-
-    // Process rows...
 }
 ```
 

@@ -45,7 +45,7 @@ func (s *statementImpl) Base() *driverbase.StatementImplBase {
 	return &s.StatementImplBase
 }
 
-func (s *statementImpl) Close() error {
+func (s *statementImpl) Close(ctx context.Context) error {
 	if s.conn == nil {
 		return adbc.Error{
 			Msg:  "statement already closed",
@@ -57,7 +57,7 @@ func (s *statementImpl) Close() error {
 	return nil
 }
 
-func (s *statementImpl) SetOption(key, val string) error {
+func (s *statementImpl) SetOption(ctx context.Context, key, val string) error {
 	handled, err := s.ingestOptions.SetOption(&s.ErrorHelper, key, val)
 	if handled {
 		if err == nil && key == adbc.OptionKeyIngestTargetTable && val != "" {
@@ -65,7 +65,7 @@ func (s *statementImpl) SetOption(key, val string) error {
 		}
 		return err
 	}
-	if err := s.StatementImplBase.SetOption(key, val); err == nil {
+	if err := s.StatementImplBase.SetOption(ctx, key, val); err == nil {
 		return nil
 	}
 	return adbc.Error{
@@ -81,39 +81,39 @@ func unknownStatementOption(key string) error {
 	return adbc.Error{Code: adbc.StatusNotFound, Msg: fmt.Sprintf("unknown statement option: %s", key)}
 }
 
-func (s *statementImpl) GetOption(key string) (string, error) {
-	value, err := s.StatementImplBase.GetOption(key)
+func (s *statementImpl) GetOption(ctx context.Context, key string) (string, error) {
+	value, err := s.StatementImplBase.GetOption(ctx, key)
 	if err != nil {
 		return "", unknownStatementOption(key)
 	}
 	return value, nil
 }
 
-func (s *statementImpl) GetOptionBytes(key string) ([]byte, error) {
-	value, err := s.StatementImplBase.GetOptionBytes(key)
+func (s *statementImpl) GetOptionBytes(ctx context.Context, key string) ([]byte, error) {
+	value, err := s.StatementImplBase.GetOptionBytes(ctx, key)
 	if err != nil {
 		return nil, unknownStatementOption(key)
 	}
 	return value, nil
 }
 
-func (s *statementImpl) GetOptionInt(key string) (int64, error) {
-	value, err := s.StatementImplBase.GetOptionInt(key)
+func (s *statementImpl) GetOptionInt(ctx context.Context, key string) (int64, error) {
+	value, err := s.StatementImplBase.GetOptionInt(ctx, key)
 	if err != nil {
 		return 0, unknownStatementOption(key)
 	}
 	return value, nil
 }
 
-func (s *statementImpl) GetOptionDouble(key string) (float64, error) {
-	value, err := s.StatementImplBase.GetOptionDouble(key)
+func (s *statementImpl) GetOptionDouble(ctx context.Context, key string) (float64, error) {
+	value, err := s.StatementImplBase.GetOptionDouble(ctx, key)
 	if err != nil {
 		return 0, unknownStatementOption(key)
 	}
 	return value, nil
 }
 
-func (s *statementImpl) SetSqlQuery(query string) error {
+func (s *statementImpl) SetSqlQuery(ctx context.Context, query string) error {
 	s.ingestOptions.Clear()
 	s.releaseBinding()
 	s.query = query
@@ -248,7 +248,7 @@ func (s *statementImpl) releaseBinding() {
 	}
 }
 
-func (s *statementImpl) GetParameterSchema() (*arrow.Schema, error) {
+func (s *statementImpl) GetParameterSchema(ctx context.Context) (*arrow.Schema, error) {
 	// This would require parsing the SQL query to determine parameter types
 	// For now, return nil to indicate unknown schema
 	return nil, adbc.Error{
@@ -257,7 +257,7 @@ func (s *statementImpl) GetParameterSchema() (*arrow.Schema, error) {
 	}
 }
 
-func (s *statementImpl) SetSubstraitPlan(plan []byte) error {
+func (s *statementImpl) SetSubstraitPlan(ctx context.Context, plan []byte) error {
 	// ClickZetta doesn't support Substrait plans
 	return adbc.Error{
 		Code: adbc.StatusNotImplemented,

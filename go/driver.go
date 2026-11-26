@@ -75,7 +75,7 @@ type driverImpl struct {
 }
 
 // NewDriver creates a new ClickZetta driver using the given Arrow allocator.
-func NewDriver(alloc memory.Allocator) adbc.Driver {
+func NewDriver(alloc memory.Allocator) driverbase.DriverWithContext {
 	info := driverbase.DefaultDriverInfo("ClickZetta")
 	// Development builds report "unknown", a value the ADBC validation suite
 	// accepts. Release builds set -ldflags -X .../driverbase.infoDriverVersion,
@@ -98,12 +98,8 @@ func NewDriver(alloc memory.Allocator) adbc.Driver {
 	})
 }
 
-func (d *driverImpl) NewDatabase(opts map[string]string) (adbc.Database, error) {
-	return d.NewDatabaseWithContext(context.Background(), opts)
-}
-
-func (d *driverImpl) NewDatabaseWithContext(ctx context.Context, opts map[string]string) (adbc.Database, error) {
-	dbBase, err := driverbase.NewDatabaseImplBase(ctx, &d.DriverImplBase)
+func (d *driverImpl) NewDatabaseWithContext(ctx context.Context, opts map[string]string) (adbc.DatabaseWithContext, error) {
+	dbBase, err := driverbase.NewDatabaseImplBase(ctx, &d.DriverImplBase, driverbase.TracingOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +109,7 @@ func (d *driverImpl) NewDatabaseWithContext(ctx context.Context, opts map[string
 		cfg:              &goclickzetta.Config{},
 	}
 
-	if err := db.SetOptions(opts); err != nil {
+	if err := db.SetOptions(ctx, opts); err != nil {
 		return nil, err
 	}
 

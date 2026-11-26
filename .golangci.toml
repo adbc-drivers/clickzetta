@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+version = "2"
+
+[formatters]
+enable = [
+  "gofmt",
+]
+
 [issues]
 max-issues-per-linter = 0
 max-same-issues = 0
@@ -20,7 +27,6 @@ uniq-by-line = false
 [linters]
 enable = [
   "errcheck",
-  "gofmt",
   "govet",
   "ineffassign",
   "intrange",
@@ -29,3 +35,12 @@ enable = [
   "staticcheck",
   "unused",
 ]
+
+[linters.exclusions]
+# golangci-lint v1 excluded these by default (unchecked Close, Flush, print).
+presets = ["std-error-handling"]
+
+[linters.settings.govet]
+# Reports "type parameter inference is not yet supported" on driverbase
+# generics; other adbc-drivers repositories disable it too.
+disable = ["inline"]
