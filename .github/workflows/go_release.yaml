@@ -54,12 +54,12 @@ jobs:
         run: |
           sudo rm -rf "$AGENT_TOOLSDIRECTORY" || true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
@@ -116,12 +116,12 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           cache-dependency-path: go/go.sum
           check-latest: true
@@ -141,7 +141,7 @@ jobs:
           go tool nm "$library" | grep AdbcDriverInit
           tar -czf "dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz" -C build .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: drivers-${{ matrix.platform }}-${{ matrix.arch }}
           path: "go/dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz"
@@ -156,12 +156,12 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "drivers-*"
           path: drivers
