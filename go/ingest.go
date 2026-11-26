@@ -157,42 +157,75 @@ func (s *statementImpl) insertRecord(ctx context.Context, table string, record a
 		return nil
 	}
 
-	var query strings.Builder
-	query.WriteString("INSERT INTO ")
-	query.WriteString(table)
-	query.WriteString(" (")
+	var prefix strings.Builder
+	prefix.WriteString("INSERT INTO ")
+	prefix.WriteString(table)
+	prefix.WriteString(" (")
 	for index, field := range record.Schema().Fields() {
 		if index > 0 {
-			query.WriteString(", ")
+			prefix.WriteString(", ")
 		}
-		query.WriteString(quoteIdentifier(field.Name))
+		prefix.WriteString(quoteIdentifier(field.Name))
 	}
-	query.WriteString(") VALUES ")
+	prefix.WriteString(") VALUES ")
 
+	// Every value is rendered before anything is sent, so a value that cannot
+	// be written fails the batch without inserting part of it.
+	rows := make([]string, 0, record.NumRows())
 	for row := range int(record.NumRows()) {
-		if row > 0 {
-			query.WriteString(", ")
-		}
-		query.WriteByte('(')
+		var values strings.Builder
+		values.WriteByte('(')
 		for column := range int(record.NumCols()) {
 			if column > 0 {
-				query.WriteString(", ")
+				values.WriteString(", ")
 			}
-			literal, err := arrowValueSQL(record.Column(column), row)
+			literal, err := arrowValueSQL(record.Column(column), row, s.conn.escapeMode)
 			if err != nil {
 				return adbc.Error{Code: adbc.StatusNotImplemented, Msg: fmt.Sprintf("cannot ingest column %q: %v", record.Schema().Field(column).Name, err)}
 			}
-			query.WriteString(literal)
+			values.WriteString(literal)
 		}
-		query.WriteByte(')')
+		values.WriteByte(')')
+		rows = append(rows, values.String())
 	}
 
-	reader, err := queryArrowStream(ctx, s.conn.conn, query.String(), nil)
-	if err != nil {
-		return adbc.Error{Code: adbc.StatusInternal, Msg: fmt.Sprintf("failed to insert bound data: %v", err)}
+	for _, statement := range insertStatements(prefix.String(), rows, maxInsertStatementBytes) {
+		reader, err := queryArrowStream(ctx, s.conn.conn, statement, nil)
+		if err != nil {
+			return adbc.Error{Code: adbc.StatusInternal, Msg: fmt.Sprintf("failed to insert bound data: %v", err)}
+		}
+		reader.Release()
 	}
-	reader.Release()
 	return nil
+}
+
+// maxInsertStatementBytes caps the SQL text of one ingest INSERT. ClickZetta
+// rejects statements larger than 5 MB (query-syntax docs), so a batch is split
+// below that, leaving room for the request the SDK wraps the text in.
+var maxInsertStatementBytes = 4 << 20
+
+// insertStatements groups rendered VALUES rows into INSERT statements of at
+// most limit bytes. A row that alone exceeds limit still gets a statement of
+// its own, and the server decides whether it fits.
+func insertStatements(prefix string, rows []string, limit int) []string {
+	var statements []string
+	var current strings.Builder
+	for _, row := range rows {
+		if current.Len() > 0 && current.Len()+len(", ")+len(row) > limit {
+			statements = append(statements, current.String())
+			current.Reset()
+		}
+		if current.Len() == 0 {
+			current.WriteString(prefix)
+		} else {
+			current.WriteString(", ")
+		}
+		current.WriteString(row)
+	}
+	if current.Len() > 0 {
+		statements = append(statements, current.String())
+	}
+	return statements
 }
 
 func createTableSQL(table string, schema *arrow.Schema, ifNotExists bool) string {
@@ -308,7 +341,7 @@ func clickZettaType(dataType arrow.DataType) string {
 	}
 }
 
-func arrowValueSQL(column arrow.Array, row int) (string, error) {
+func arrowValueSQL(column arrow.Array, row int, mode escapeMode) (string, error) {
 	// An all-null bound column arrives as Arrow Null and has no value to read.
 	if _, ok := column.(*array.Null); ok {
 		return "NULL", nil
@@ -319,7 +352,7 @@ func arrowValueSQL(column arrow.Array, row int) (string, error) {
 	// Dictionary encoding is a layout, not a different value type: decode it and
 	// bind the underlying value.
 	if dictionary, ok := column.(*array.Dictionary); ok {
-		return arrowValueSQL(dictionary.Dictionary(), dictionary.GetValueIndex(row))
+		return arrowValueSQL(dictionary.Dictionary(), dictionary.GetValueIndex(row), mode)
 	}
 
 	switch values := column.(type) {
@@ -348,11 +381,11 @@ func arrowValueSQL(column arrow.Array, row int) (string, error) {
 	case *array.Float64:
 		return finiteFloatSQL(values.Value(row), 64)
 	case *array.String:
-		return quoteString(values.Value(row)), nil
+		return quoteString(values.Value(row), mode), nil
 	case *array.LargeString:
-		return quoteString(values.Value(row)), nil
+		return quoteString(values.Value(row), mode), nil
 	case *array.StringView:
-		return quoteString(values.Value(row)), nil
+		return quoteString(values.Value(row), mode), nil
 	case *array.Binary:
 		return "X'" + hex.EncodeToString(values.Value(row)) + "'", nil
 	case *array.LargeBinary:
@@ -378,18 +411,18 @@ func arrowValueSQL(column arrow.Array, row int) (string, error) {
 		return "TIMESTAMP '" + value + "'", nil
 	case *array.Time32:
 		typeInfo := values.DataType().(*arrow.Time32Type)
-		return quoteString(values.Value(row).ToTime(typeInfo.Unit).Format("15:04:05.000000000")), nil
+		return quoteString(values.Value(row).ToTime(typeInfo.Unit).Format("15:04:05.000000000"), mode), nil
 	case *array.Time64:
 		typeInfo := values.DataType().(*arrow.Time64Type)
-		return quoteString(values.Value(row).ToTime(typeInfo.Unit).Format("15:04:05.000000000")), nil
+		return quoteString(values.Value(row).ToTime(typeInfo.Unit).Format("15:04:05.000000000"), mode), nil
 	case *array.Decimal32:
-		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())))
+		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())), mode)
 	case *array.Decimal64:
-		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())))
+		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())), mode)
 	case *array.Decimal128:
-		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())))
+		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())), mode)
 	case *array.Decimal256:
-		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())))
+		return decimalSQL(values.DataType(), values.Value(row).ToString(decimalScale(values.DataType())), mode)
 	default:
 		return "", fmt.Errorf("unsupported Arrow type %s", column.DataType())
 	}
@@ -406,7 +439,7 @@ func decimalScale(dataType arrow.DataType) int32 {
 	return dataType.(arrow.DecimalType).GetScale()
 }
 
-func decimalSQL(dataType arrow.DataType, value string) (string, error) {
+func decimalSQL(dataType arrow.DataType, value string, mode escapeMode) (string, error) {
 	decimalType, ok := dataType.(arrow.DecimalType)
 	if !ok {
 		return "", fmt.Errorf("arrow type %s is not decimal", dataType)
@@ -416,13 +449,46 @@ func decimalSQL(dataType arrow.DataType, value string) (string, error) {
 	}
 	return fmt.Sprintf(
 		"CAST(%s AS DECIMAL(%d, %d))",
-		quoteString(value),
+		quoteString(value, mode),
 		decimalType.GetPrecision(),
 		decimalType.GetScale(),
 	), nil
 }
 
-func quoteString(value string) string {
+// escapeMode is the string-literal convention the server parses statements
+// under, set per connection with the cz.sql.string.literal.escape.mode
+// parameter. goclickzetta declares it to the server on every job, so literals
+// the driver writes must follow the same convention.
+type escapeMode int
+
+const (
+	// escapeBackslash: a backslash escapes ' and \ (the server default).
+	escapeBackslash escapeMode = iota
+	// escapeQuote: ' is doubled and a backslash is an ordinary character.
+	escapeQuote
+)
+
+// escapeModeParam is the connection parameter that selects the convention.
+const escapeModeParam = "cz.sql.string.literal.escape.mode"
+
+// parseEscapeMode accepts the values goclickzetta accepts for escapeModeParam.
+// quote_backslash treats a backslash as an escape too, so it is written like
+// backslash.
+func parseEscapeMode(value string) (escapeMode, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "backslash", "0", "1", "quote_backslash", "3":
+		return escapeBackslash, nil
+	case "quote", "2":
+		return escapeQuote, nil
+	default:
+		return escapeBackslash, fmt.Errorf("unsupported %s value %q; expected backslash, quote, or quote_backslash", escapeModeParam, value)
+	}
+}
+
+func quoteString(value string, mode escapeMode) string {
+	if mode == escapeQuote {
+		return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+	}
 	escaped := strings.NewReplacer("\\", "\\\\", "'", "\\'").Replace(value)
 	return "'" + escaped + "'"
 }

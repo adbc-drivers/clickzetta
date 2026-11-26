@@ -220,7 +220,7 @@ func TestBindQueryIgnoresPlaceholdersInCommentsAndQuotes(t *testing.T) {
 	defer record.Release()
 
 	query := "SELECT ? -- ignored ?\n, /* ignored ? */ ? AS value, '?' AS literal"
-	actual, err := bindQuery(query, record, 0)
+	actual, err := bindQuery(query, record, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestArrowValueSQLPreservesTimestampTimezone(t *testing.T) {
 	builder.Release()
 	defer values.Release()
 
-	actual, err := arrowValueSQL(values, 0)
+	actual, err := arrowValueSQL(values, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestArrowValueSQLRejectsNonFiniteFloats(t *testing.T) {
 		values := builder.NewFloat64Array()
 		builder.Release()
 
-		if _, err := arrowValueSQL(values, 0); err == nil {
+		if _, err := arrowValueSQL(values, 0, escapeBackslash); err == nil {
 			values.Release()
 			t.Fatalf("arrowValueSQL(%v) unexpectedly succeeded", value)
 		}
@@ -285,11 +285,11 @@ func TestArrowValueSQLNormalizesTimePrecision(t *testing.T) {
 	time64Builder.Release()
 	defer time64Values.Release()
 
-	time32Literal, err := arrowValueSQL(time32Values, 0)
+	time32Literal, err := arrowValueSQL(time32Values, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
-	time64Literal, err := arrowValueSQL(time64Values, 0)
+	time64Literal, err := arrowValueSQL(time64Values, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,7 +433,7 @@ func TestArrowValueSQLEmitsFixedNotationDecimals(t *testing.T) {
 
 	// ValueStr renders this as "-1e-10", which SQL types as approximate floating
 	// point rather than exact decimal.
-	actual, err := arrowValueSQL(values, 0)
+	actual, err := arrowValueSQL(values, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +443,7 @@ func TestArrowValueSQLEmitsFixedNotationDecimals(t *testing.T) {
 	}
 
 	// The declared scale must survive into the literal.
-	actual, err = arrowValueSQL(values, 1)
+	actual, err = arrowValueSQL(values, 1, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -468,7 +468,7 @@ func TestArrowValueSQLSupportsNarrowDecimals(t *testing.T) {
 	builder.Release()
 	defer values.Release()
 
-	actual, err := arrowValueSQL(values, 0)
+	actual, err := arrowValueSQL(values, 0, escapeBackslash)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -701,14 +701,14 @@ func TestCountPlaceholdersIgnoresLiteralsAndComments(t *testing.T) {
 		{"SELECT ? -- ?\n, ?", 2},
 		{"SELECT '\\'?', ?", 1},
 	} {
-		if actual := countPlaceholders(testCase.query); actual != testCase.expected {
+		if actual := countPlaceholders(testCase.query, escapeBackslash); actual != testCase.expected {
 			t.Errorf("countPlaceholders(%q) = %d, want %d", testCase.query, actual, testCase.expected)
 		}
 	}
 }
 
 func TestRequireBindingRejectsUnboundPlaceholders(t *testing.T) {
-	statement := statementImpl{ingestOptions: driverbase.NewBulkIngestOptions()}
+	statement := statementImpl{conn: &connectionImpl{}, ingestOptions: driverbase.NewBulkIngestOptions()}
 	statement.query = "SELECT ?"
 	if err := statement.requireBinding(); err == nil {
 		t.Fatal("unbound query with placeholders was accepted")
@@ -766,7 +766,7 @@ func TestArrowValueSQLDecodesDictionaryAndNull(t *testing.T) {
 	defer values.Release()
 
 	for row, expected := range []string{"'b'", "NULL", "'a'"} {
-		actual, err := arrowValueSQL(values, row)
+		actual, err := arrowValueSQL(values, row, escapeBackslash)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -777,7 +777,7 @@ func TestArrowValueSQLDecodesDictionaryAndNull(t *testing.T) {
 
 	nulls := array.NewNull(1)
 	defer nulls.Release()
-	if actual, err := arrowValueSQL(nulls, 0); err != nil || actual != "NULL" {
+	if actual, err := arrowValueSQL(nulls, 0, escapeBackslash); err != nil || actual != "NULL" {
 		t.Fatalf("arrowValueSQL(null) = %q, %v; want NULL", actual, err)
 	}
 }
