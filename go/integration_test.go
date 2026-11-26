@@ -94,13 +94,13 @@ func TestIntegration_Connection(t *testing.T) {
 	alloc := memory.NewGoAllocator()
 
 	driver := NewDriver(alloc)
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 }
 
 func TestIntegration_SimpleQuery(t *testing.T) {
@@ -110,19 +110,19 @@ func TestIntegration_SimpleQuery(t *testing.T) {
 	alloc := memory.NewGoAllocator()
 
 	driver := NewDriver(alloc)
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
-	stmt, err := conn.NewStatement()
+	stmt, err := conn.NewStatement(t.Context())
 	require.NoError(t, err)
-	defer stmt.Close()
+	defer stmt.Close(t.Context())
 
-	err = stmt.SetSqlQuery("SELECT 1 as num")
+	err = stmt.SetSqlQuery(t.Context(), "SELECT 1 as num")
 	require.NoError(t, err)
 
 	reader, _, err := stmt.ExecuteQuery(ctx)
@@ -132,7 +132,7 @@ func TestIntegration_SimpleQuery(t *testing.T) {
 	hasNext := reader.Next()
 	require.True(t, hasNext)
 
-	record := reader.Record()
+	record := reader.RecordBatch()
 	require.Equal(t, int64(1), record.NumRows())
 }
 
@@ -143,20 +143,20 @@ func TestIntegration_GetSchemas(t *testing.T) {
 	alloc := memory.NewGoAllocator()
 
 	driver := NewDriver(alloc)
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
 	// Query current schema via SQL
-	stmt, err := conn.NewStatement()
+	stmt, err := conn.NewStatement(t.Context())
 	require.NoError(t, err)
-	defer stmt.Close()
+	defer stmt.Close(t.Context())
 
-	err = stmt.SetSqlQuery("SELECT current_schema()")
+	err = stmt.SetSqlQuery(t.Context(), "SELECT current_schema()")
 	require.NoError(t, err)
 
 	reader, _, err := stmt.ExecuteQuery(ctx)
@@ -166,7 +166,7 @@ func TestIntegration_GetSchemas(t *testing.T) {
 	hasNext := reader.Next()
 	require.True(t, hasNext)
 
-	record := reader.Record()
+	record := reader.RecordBatch()
 	require.Equal(t, int64(1), record.NumRows())
 }
 
@@ -178,29 +178,29 @@ func TestIntegration_ExecuteQueryIngestThenReuseStatement(t *testing.T) {
 	defer allocator.AssertSize(t, 0)
 
 	driver := NewDriver(allocator)
-	database, err := driver.NewDatabase(getTestConfig())
+	database, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer database.Close()
+	defer database.Close(t.Context())
 
 	connection, err := database.Open(ctx)
 	require.NoError(t, err)
-	defer connection.Close()
+	defer connection.Close(t.Context())
 
 	tableName := fmt.Sprintf("adbc_statement_reuse_%d", time.Now().UnixNano())
 	defer func() {
-		statement, statementErr := connection.NewStatement()
+		statement, statementErr := connection.NewStatement(t.Context())
 		if statementErr != nil {
 			return
 		}
-		defer statement.Close()
-		if statement.SetSqlQuery("DROP TABLE IF EXISTS "+quoteIdentifier(tableName)) == nil {
+		defer statement.Close(t.Context())
+		if statement.SetSqlQuery(t.Context(), "DROP TABLE IF EXISTS "+quoteIdentifier(tableName)) == nil {
 			_, _ = statement.ExecuteUpdate(ctx)
 		}
 	}()
 
-	statement, err := connection.NewStatement()
+	statement, err := connection.NewStatement(t.Context())
 	require.NoError(t, err)
-	defer statement.Close()
+	defer statement.Close(t.Context())
 
 	builder := array.NewRecordBuilder(allocator, arrow.NewSchema([]arrow.Field{{Name: "value", Type: arrow.PrimitiveTypes.Int64}}, nil))
 	builder.Field(0).(*array.Int64Builder).Append(42)
@@ -208,8 +208,8 @@ func TestIntegration_ExecuteQueryIngestThenReuseStatement(t *testing.T) {
 	builder.Release()
 	defer record.Release()
 
-	require.NoError(t, statement.SetOption(adbc.OptionKeyIngestTargetTable, tableName))
-	require.NoError(t, statement.SetOption(adbc.OptionKeyIngestMode, adbc.OptionValueIngestModeCreate))
+	require.NoError(t, statement.SetOption(t.Context(), adbc.OptionKeyIngestTargetTable, tableName))
+	require.NoError(t, statement.SetOption(t.Context(), adbc.OptionKeyIngestMode, adbc.OptionValueIngestModeCreate))
 	require.NoError(t, statement.Bind(ctx, record))
 
 	ingestReader, _, err := statement.ExecuteQuery(ctx)
@@ -217,7 +217,7 @@ func TestIntegration_ExecuteQueryIngestThenReuseStatement(t *testing.T) {
 	require.NotNil(t, ingestReader)
 	ingestReader.Release()
 
-	require.NoError(t, statement.SetSqlQuery("SELECT COUNT(*) AS row_count FROM "+quoteIdentifier(tableName)))
+	require.NoError(t, statement.SetSqlQuery(t.Context(), "SELECT COUNT(*) AS row_count FROM "+quoteIdentifier(tableName)))
 	reader, _, err := statement.ExecuteQuery(ctx)
 	require.NoError(t, err)
 	defer reader.Release()
@@ -266,13 +266,13 @@ func getObjectsContainsTable(t *testing.T, reader array.RecordReader, tableName 
 	return false
 }
 
-func queryScalarString(t *testing.T, ctx context.Context, connection adbc.Connection, query string) string {
+func queryScalarString(t *testing.T, ctx context.Context, connection adbc.ConnectionWithContext, query string) string {
 	t.Helper()
-	statement, err := connection.NewStatement()
+	statement, err := connection.NewStatement(t.Context())
 	require.NoError(t, err)
-	defer statement.Close()
+	defer statement.Close(t.Context())
 
-	require.NoError(t, statement.SetSqlQuery(query))
+	require.NoError(t, statement.SetSqlQuery(t.Context(), query))
 	reader, _, err := statement.ExecuteQuery(ctx)
 	require.NoError(t, err)
 	defer reader.Release()
@@ -290,26 +290,26 @@ func TestIntegration_SetCurrentDbSchema(t *testing.T) {
 
 	ctx := context.Background()
 	driver := NewDriver(memory.NewGoAllocator())
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
-	options, ok := conn.(adbc.GetSetOptions)
+	options, ok := conn.(adbc.GetSetOptionsWithContext)
 	require.True(t, ok, "connection does not expose ADBC option access")
 
-	original, err := options.GetOption(adbc.OptionKeyCurrentDbSchema)
+	original, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentDbSchema)
 	require.NoError(t, err)
 	require.NotEqual(t, original, secondary, "CLICKZETTA_SECONDARY_SCHEMA must differ from CLICKZETTA_SCHEMA")
 
-	require.NoError(t, options.SetOption(adbc.OptionKeyCurrentDbSchema, secondary))
+	require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentDbSchema, secondary))
 	defer func() {
-		require.NoError(t, options.SetOption(adbc.OptionKeyCurrentDbSchema, original))
+		require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentDbSchema, original))
 	}()
-	actual, err := options.GetOption(adbc.OptionKeyCurrentDbSchema)
+	actual, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentDbSchema)
 	require.NoError(t, err)
 	require.Equal(t, secondary, actual)
 	require.Equal(t, secondary, queryScalarString(t, ctx, conn, "SELECT current_schema()"))
@@ -320,33 +320,33 @@ func TestIntegration_ConnectionsHaveIndependentNamespaceState(t *testing.T) {
 
 	ctx := context.Background()
 	driver := NewDriver(memory.NewGoAllocator())
-	database, err := driver.NewDatabase(getTestConfig())
+	database, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer database.Close()
+	defer database.Close(t.Context())
 
 	first, err := database.Open(ctx)
 	require.NoError(t, err)
 	firstClosed := false
 	defer func() {
 		if !firstClosed {
-			require.NoError(t, first.Close())
+			require.NoError(t, first.Close(t.Context()))
 		}
 	}()
 	second, err := database.Open(ctx)
 	require.NoError(t, err)
-	defer second.Close()
+	defer second.Close(t.Context())
 
-	firstOptions := first.(adbc.GetSetOptions)
-	secondOptions := second.(adbc.GetSetOptions)
-	secondSchema, err := secondOptions.GetOption(adbc.OptionKeyCurrentDbSchema)
+	firstOptions := first.(adbc.GetSetOptionsWithContext)
+	secondOptions := second.(adbc.GetSetOptionsWithContext)
+	secondSchema, err := secondOptions.GetOption(t.Context(), adbc.OptionKeyCurrentDbSchema)
 	require.NoError(t, err)
 	require.NotEqual(t, secondSchema, secondary, "CLICKZETTA_SECONDARY_SCHEMA must differ from CLICKZETTA_SCHEMA")
 
-	require.NoError(t, firstOptions.SetOption(adbc.OptionKeyCurrentDbSchema, secondary))
+	require.NoError(t, firstOptions.SetOption(t.Context(), adbc.OptionKeyCurrentDbSchema, secondary))
 	require.Equal(t, secondary, queryScalarString(t, ctx, first, "SELECT current_schema()"))
 	require.Equal(t, secondSchema, queryScalarString(t, ctx, second, "SELECT current_schema()"))
 
-	require.NoError(t, first.Close())
+	require.NoError(t, first.Close(t.Context()))
 	firstClosed = true
 	require.Equal(t, secondSchema, queryScalarString(t, ctx, second, "SELECT current_schema()"))
 }
@@ -356,17 +356,17 @@ func TestIntegration_SetCurrentDbSchemaRejectsEmpty(t *testing.T) {
 
 	ctx := context.Background()
 	driver := NewDriver(memory.NewGoAllocator())
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
-	options, ok := conn.(adbc.GetSetOptions)
+	options, ok := conn.(adbc.GetSetOptionsWithContext)
 	require.True(t, ok, "connection does not expose ADBC option access")
-	require.Error(t, options.SetOption(adbc.OptionKeyCurrentDbSchema, ""))
+	require.Error(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentDbSchema, ""))
 }
 
 func TestIntegration_CurrentNamespaceOptionsRoundTrip(t *testing.T) {
@@ -374,25 +374,25 @@ func TestIntegration_CurrentNamespaceOptionsRoundTrip(t *testing.T) {
 
 	ctx := context.Background()
 	driver := NewDriver(memory.NewGoAllocator())
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
-	options, ok := conn.(adbc.GetSetOptions)
+	options, ok := conn.(adbc.GetSetOptionsWithContext)
 	require.True(t, ok, "connection does not expose ADBC option access")
 
-	schema, err := options.GetOption(adbc.OptionKeyCurrentDbSchema)
+	schema, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentDbSchema)
 	require.NoError(t, err)
-	require.NoError(t, options.SetOption(adbc.OptionKeyCurrentDbSchema, schema))
+	require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentDbSchema, schema))
 	require.Equal(t, schema, queryScalarString(t, ctx, conn, "SELECT current_schema()"))
 
-	catalog, err := options.GetOption(adbc.OptionKeyCurrentCatalog)
+	catalog, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentCatalog)
 	require.NoError(t, err)
-	require.NoError(t, options.SetOption(adbc.OptionKeyCurrentCatalog, catalog))
+	require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentCatalog, catalog))
 	require.Equal(t, catalog, queryScalarString(t, ctx, conn, "SELECT current_workspace()"))
 }
 
@@ -401,28 +401,28 @@ func TestIntegration_SetCurrentCatalog(t *testing.T) {
 
 	ctx := context.Background()
 	driver := NewDriver(memory.NewGoAllocator())
-	db, err := driver.NewDatabase(getTestConfig())
+	db, err := driver.NewDatabaseWithContext(t.Context(), getTestConfig())
 	require.NoError(t, err)
-	defer db.Close()
+	defer db.Close(t.Context())
 
 	conn, err := db.Open(ctx)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer conn.Close(t.Context())
 
-	options, ok := conn.(adbc.GetSetOptions)
+	options, ok := conn.(adbc.GetSetOptionsWithContext)
 	require.True(t, ok, "connection does not expose ADBC option access")
 
-	original, err := options.GetOption(adbc.OptionKeyCurrentCatalog)
+	original, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentCatalog)
 	require.NoError(t, err)
 	require.NotEqual(t, original, secondary, "CLICKZETTA_SECONDARY_CATALOG must differ from CLICKZETTA_WORKSPACE")
 
-	require.NoError(t, options.SetOption(adbc.OptionKeyCurrentCatalog, secondary))
+	require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentCatalog, secondary))
 	defer func() {
-		require.NoError(t, options.SetOption(adbc.OptionKeyCurrentCatalog, original))
+		require.NoError(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentCatalog, original))
 	}()
-	actual, err := options.GetOption(adbc.OptionKeyCurrentCatalog)
+	actual, err := options.GetOption(t.Context(), adbc.OptionKeyCurrentCatalog)
 	require.NoError(t, err)
 	require.Equal(t, secondary, actual)
 	require.Equal(t, secondary, queryScalarString(t, ctx, conn, "SELECT current_workspace()"))
-	require.Error(t, options.SetOption(adbc.OptionKeyCurrentCatalog, ""))
+	require.Error(t, options.SetOption(t.Context(), adbc.OptionKeyCurrentCatalog, ""))
 }

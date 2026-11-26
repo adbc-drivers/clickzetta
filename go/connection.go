@@ -38,7 +38,7 @@ type connectionImpl struct {
 	escapeMode escapeMode
 }
 
-func (c *connectionImpl) Close() error {
+func (c *connectionImpl) Close(ctx context.Context) error {
 	if c.conn == nil {
 		return adbc.Error{
 			Code: adbc.StatusInvalidState,
@@ -53,7 +53,7 @@ func (c *connectionImpl) Close() error {
 	return nil
 }
 
-func (c *connectionImpl) NewStatement() (adbc.Statement, error) {
+func (c *connectionImpl) NewStatement(ctx context.Context) (adbc.StatementWithContext, error) {
 	if c.conn == nil {
 		return nil, adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
 	}
@@ -64,7 +64,7 @@ func (c *connectionImpl) NewStatement() (adbc.Statement, error) {
 	}, nil
 }
 
-func (c *connectionImpl) SetAutocommit(autocommit bool) error {
+func (c *connectionImpl) SetAutocommit(ctx context.Context, autocommit bool) error {
 	if c.conn == nil {
 		return adbc.Error{
 			Code: adbc.StatusInvalidState,
@@ -81,21 +81,21 @@ func (c *connectionImpl) SetAutocommit(autocommit bool) error {
 }
 
 // CurrentNamespacer interface implementation
-func (c *connectionImpl) GetCurrentCatalog() (string, error) {
+func (c *connectionImpl) GetCurrentCatalog(ctx context.Context) (string, error) {
 	if c.conn == nil {
 		return "", adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
 	}
 	return c.conn.GetCatalog(), nil
 }
 
-func (c *connectionImpl) GetCurrentDbSchema() (string, error) {
+func (c *connectionImpl) GetCurrentDbSchema(ctx context.Context) (string, error) {
 	if c.conn == nil {
 		return "", adbc.Error{Code: adbc.StatusInvalidState, Msg: "connection is nil"}
 	}
 	return c.conn.GetSchema(), nil
 }
 
-func (c *connectionImpl) SetCurrentCatalog(catalog string) error {
+func (c *connectionImpl) SetCurrentCatalog(ctx context.Context, catalog string) error {
 	if catalog == "" {
 		return adbc.Error{
 			Code: adbc.StatusInvalidArgument,
@@ -112,7 +112,7 @@ func (c *connectionImpl) SetCurrentCatalog(catalog string) error {
 	return nil
 }
 
-func (c *connectionImpl) SetCurrentDbSchema(schema string) error {
+func (c *connectionImpl) SetCurrentDbSchema(ctx context.Context, schema string) error {
 	if schema == "" {
 		return adbc.Error{
 			Code: adbc.StatusInvalidArgument,

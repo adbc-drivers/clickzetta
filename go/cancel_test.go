@@ -49,9 +49,9 @@ func (f *fakeLakehouse) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func openFake(t *testing.T, url string) adbc.Connection {
+func openFake(t *testing.T, url string) adbc.ConnectionWithContext {
 	t.Helper()
-	db, err := NewDriver(memory.DefaultAllocator).NewDatabase(map[string]string{
+	db, err := NewDriver(memory.DefaultAllocator).NewDatabaseWithContext(t.Context(), map[string]string{
 		OptionProtocol:       "http",
 		OptionService:        strings.TrimPrefix(url, "http://"),
 		OptionWorkspace:      "w",
@@ -63,12 +63,12 @@ func openFake(t *testing.T, url string) adbc.Connection {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() { _ = db.Close(context.Background()) })
 	cnxn, err := db.Open(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = cnxn.Close() })
+	t.Cleanup(func() { _ = cnxn.Close(context.Background()) })
 	return cnxn
 }
 
@@ -78,12 +78,12 @@ func TestContextDeadlineCancelsServerJob(t *testing.T) {
 	defer server.Close()
 	cnxn := openFake(t, server.URL)
 
-	statement, err := cnxn.NewStatement()
+	statement, err := cnxn.NewStatement(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer statement.Close()
-	if err := statement.SetSqlQuery("SELECT 1"); err != nil {
+	defer statement.Close(t.Context())
+	if err := statement.SetSqlQuery(t.Context(), "SELECT 1"); err != nil {
 		t.Fatal(err)
 	}
 

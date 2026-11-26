@@ -48,6 +48,12 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
   the server's 5 MB statement limit, and renders every value before sending
   any statement, so an unwritable value no longer inserts part of a batch.
 - Upgraded `goclickzetta` from v0.0.13 to v0.0.22.
+- Upgraded to `arrow-adbc` v1.13.0, `arrow-go` v18.9.0 and the matching
+  `driverbase-go`, which raises the minimum Go version to 1.26.9.
+- `NewDriver` returns `driverbase.DriverWithContext`; every database,
+  connection and statement method takes a `context.Context`. The
+  `database/sql` adapter (`sqldriver`) still requires the context-free
+  `adbc.Driver` and no longer works with this driver.
 
 ### Fixed
 

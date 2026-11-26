@@ -70,13 +70,13 @@ func TestDatabaseOptionsRoundTrip(t *testing.T) {
 	}
 
 	for key, expected := range options {
-		if err := database.SetOption(key, expected); err != nil {
+		if err := database.SetOption(t.Context(), key, expected); err != nil {
 			t.Fatalf("SetOption(%q) failed: %v", key, err)
 		}
 		if key == OptionPassword {
 			continue
 		}
-		actual, err := database.GetOption(key)
+		actual, err := database.GetOption(t.Context(), key)
 		if err != nil {
 			t.Fatalf("GetOption(%q) failed: %v", key, err)
 		}
@@ -85,7 +85,7 @@ func TestDatabaseOptionsRoundTrip(t *testing.T) {
 		}
 	}
 
-	uri, err := database.GetOption(adbc.OptionKeyURI)
+	uri, err := database.GetOption(t.Context(), adbc.OptionKeyURI)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,13 +111,13 @@ func TestDatabaseGetOptionDoesNotExposePassword(t *testing.T) {
 		Service:  "service.example",
 	}}
 
-	_, err := database.GetOption(OptionPassword)
+	_, err := database.GetOption(t.Context(), OptionPassword)
 	var adbcErr adbc.Error
 	if !errors.As(err, &adbcErr) || adbcErr.Code != adbc.StatusNotFound {
 		t.Fatalf("GetOption(password) error = %v, want StatusNotFound", err)
 	}
 
-	uri, err := database.GetOption(adbc.OptionKeyURI)
+	uri, err := database.GetOption(t.Context(), adbc.OptionKeyURI)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,13 +161,13 @@ func TestAppendDescribedColumnsToleratesNonStringComment(t *testing.T) {
 func TestClosedConnectionOperationsReturnErrors(t *testing.T) {
 	connection := &connectionImpl{}
 
-	if _, err := connection.NewStatement(); err == nil {
+	if _, err := connection.NewStatement(t.Context()); err == nil {
 		t.Fatal("NewStatement unexpectedly succeeded on a closed connection")
 	}
-	if _, err := connection.GetCurrentCatalog(); err == nil {
+	if _, err := connection.GetCurrentCatalog(t.Context()); err == nil {
 		t.Fatal("GetCurrentCatalog unexpectedly succeeded on a closed connection")
 	}
-	if _, err := connection.GetCurrentDbSchema(); err == nil {
+	if _, err := connection.GetCurrentDbSchema(t.Context()); err == nil {
 		t.Fatal("GetCurrentDbSchema unexpectedly succeeded on a closed connection")
 	}
 	if _, err := connection.ListTableTypes(context.Background()); err == nil {
@@ -192,7 +192,7 @@ func TestSetSqlQueryClearsIngestAndBindingState(t *testing.T) {
 	statement.bound = record
 	record.Retain()
 
-	if err := statement.SetSqlQuery("SELECT 1"); err != nil {
+	if err := statement.SetSqlQuery(t.Context(), "SELECT 1"); err != nil {
 		t.Fatal(err)
 	}
 	if statement.ingestOptions.IsSet() {
@@ -669,7 +669,7 @@ func TestRedactedDSNSkipsNilParams(t *testing.T) {
 		Params:   map[string]*string{"catalog": &catalog, "unset": nil},
 	}}
 
-	uri, err := database.GetOption(adbc.OptionKeyURI)
+	uri, err := database.GetOption(t.Context(), adbc.OptionKeyURI)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -785,10 +785,10 @@ func TestArrowValueSQLDecodesDictionaryAndNull(t *testing.T) {
 func TestStatementUnknownOptionIsNotFound(t *testing.T) {
 	statement := statementImpl{ingestOptions: driverbase.NewBulkIngestOptions()}
 	checks := []func() error{
-		func() error { _, err := statement.GetOption("missing"); return err },
-		func() error { _, err := statement.GetOptionBytes("missing"); return err },
-		func() error { _, err := statement.GetOptionInt("missing"); return err },
-		func() error { _, err := statement.GetOptionDouble("missing"); return err },
+		func() error { _, err := statement.GetOption(t.Context(), "missing"); return err },
+		func() error { _, err := statement.GetOptionBytes(t.Context(), "missing"); return err },
+		func() error { _, err := statement.GetOptionInt(t.Context(), "missing"); return err },
+		func() error { _, err := statement.GetOptionDouble(t.Context(), "missing"); return err },
 	}
 	for index, check := range checks {
 		var adbcErr adbc.Error

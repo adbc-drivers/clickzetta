@@ -124,7 +124,7 @@ func normalizeServiceURL(service, protocol string) string {
 	return protocol + "://" + service
 }
 
-func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
+func (d *databaseImpl) Open(ctx context.Context) (adbc.ConnectionWithContext, error) {
 	ctx, span := driverbase.StartSpan(ctx, "databaseImpl.Open", d)
 	defer driverbase.EndSpan(span, nil)
 
@@ -157,11 +157,11 @@ func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 	return adbcConnection, nil
 }
 
-func (d *databaseImpl) Close() error {
-	return d.DatabaseImplBase.Close()
+func (d *databaseImpl) Close(ctx context.Context) error {
+	return d.DatabaseImplBase.Close(ctx)
 }
 
-func (d *databaseImpl) GetOption(key string) (string, error) {
+func (d *databaseImpl) GetOption(ctx context.Context, key string) (string, error) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	switch key {
@@ -185,11 +185,11 @@ func (d *databaseImpl) GetOption(key string) (string, error) {
 		// Write-only: reading credentials back would let them leak into logs.
 		return "", adbc.Error{Code: adbc.StatusNotFound, Msg: "option " + key + " is write-only"}
 	default:
-		return d.DatabaseImplBase.GetOption(key)
+		return d.DatabaseImplBase.GetOption(ctx, key)
 	}
 }
 
-func (d *databaseImpl) SetOptions(options map[string]string) error {
+func (d *databaseImpl) SetOptions(ctx context.Context, options map[string]string) error {
 	// First check if URI is provided
 	if uri, ok := options[adbc.OptionKeyURI]; ok {
 		cfg, err := goclickzetta.ParseDSN(uri)
@@ -209,14 +209,14 @@ func (d *databaseImpl) SetOptions(options map[string]string) error {
 		if key == adbc.OptionKeyURI {
 			continue // Already handled above
 		}
-		if err := d.SetOption(key, value); err != nil {
+		if err := d.SetOption(ctx, key, value); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (d *databaseImpl) SetOption(key, value string) error {
+func (d *databaseImpl) SetOption(ctx context.Context, key, value string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	switch key {
@@ -237,7 +237,7 @@ func (d *databaseImpl) SetOption(key, value string) error {
 	case OptionPassword:
 		d.cfg.Password = value
 	default:
-		return d.DatabaseImplBase.SetOption(key, value)
+		return d.DatabaseImplBase.SetOption(ctx, key, value)
 	}
 	return nil
 }
