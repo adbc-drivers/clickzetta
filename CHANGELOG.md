@@ -29,6 +29,10 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 - `GetTableSchema`, reporting the Arrow types `SELECT *` returns for the table.
 - Bulk ingestion and parameter binding for Decimal32/64/128/256,
   dictionary-encoded columns, and all-null (Arrow `Null`) columns.
+- String literals written for binding and ingestion follow the connection's
+  `cz.sql.string.literal.escape.mode` parameter (`backslash`, `quote`, or
+  `quote_backslash`); an unknown value fails `Database.Open`.
+- Release builds report the tag version as `InfoDriverVersion`.
 
 ### Changed
 
@@ -40,12 +44,18 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
   apply only to metadata queries.
 - A bound `RecordBatch` survives execution and can be executed again; a query
   with `?` placeholders and no bound data now fails with `InvalidState`.
+- Bulk ingestion splits a batch into INSERT statements of at most 4 MiB, below
+  the server's 5 MB statement limit, and renders every value before sending
+  any statement, so an unwritable value no longer inserts part of a batch.
+- Upgraded `goclickzetta` from v0.0.13 to v0.0.22.
 
 ### Fixed
 
 - `GetObjects` honors the `tableTypes` filter and reports correct column
   ordinals for partition columns and filtered columns.
 - Placeholders inside comments and quoted literals are no longer bound.
+- A query whose context is cancelled or times out is also cancelled on the
+  server instead of being left running.
 - Timestamps with a time zone keep their instant; non-finite floats, decimal
   precision above 38, and negative decimal scale are rejected before any DDL.
 - Unknown statement options report `NotFound`; creating an existing table

@@ -132,7 +132,12 @@ jobs:
         run: |
           mkdir -p build dist
           library="build/libadbc_driver_clickzetta.${{ matrix.extension }}"
-          go build -tags driverlib -buildmode=c-shared -o "$library" ./pkg/
+          # Tagged builds report the tag (go/v1.2.3 -> v1.2.3) as InfoDriverVersion.
+          ldflags=""
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            ldflags="-X github.com/adbc-drivers/driverbase-go/driverbase.infoDriverVersion=${GITHUB_REF_NAME#go/}"
+          fi
+          go build -tags driverlib -buildmode=c-shared -ldflags "$ldflags" -o "$library" ./pkg/
           go tool nm "$library" | grep AdbcDriverInit
           tar -czf "dist/clickzetta-adbc-${{ matrix.platform }}-${{ matrix.arch }}.tar.gz" -C build .
 

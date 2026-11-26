@@ -58,6 +58,22 @@ func queryArrowStreamOnce(ctx context.Context, conn *goclickzetta.ClickzettaConn
 		}
 	}()
 
+	// goclickzetta stops waiting when ctx ends but leaves the job running on
+	// the server, so cancel it there too. Wait for an in-flight cancel before
+	// returning: run later, it would cancel the connection's next job.
+	cancelDone := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(cancelDone)
+		// An error means there was no job left to cancel; ctx.Err() is what
+		// the caller sees either way.
+		_ = conn.Cancel("")
+	})
+	defer func() {
+		if !stop() {
+			<-cancelDone
+		}
+	}()
+
 	return conn.QueryArrowStream(ctx, query, args)
 }
 

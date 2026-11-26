@@ -33,6 +33,9 @@ import (
 type connectionImpl struct {
 	driverbase.ConnectionImplBase
 	conn *goclickzetta.ClickzettaConn
+	// escapeMode is how string literals the driver writes are escaped. It
+	// follows the connection's cz.sql.string.literal.escape.mode parameter.
+	escapeMode escapeMode
 }
 
 func (c *connectionImpl) Close() error {

@@ -34,7 +34,7 @@ func (s *statementImpl) executeBoundQuery(ctx context.Context) (array.RecordRead
 	}
 
 	err := s.forEachBinding(func(record arrow.RecordBatch, row int) error {
-		query, err := bindQuery(s.query, record, row)
+		query, err := bindQuery(s.query, record, row, s.conn.escapeMode)
 		if err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func schemasHaveEqualTypes(left *arrow.Schema, right *arrow.Schema) bool {
 
 func (s *statementImpl) executeBoundUpdate(ctx context.Context) (int64, error) {
 	err := s.forEachBinding(func(record arrow.RecordBatch, row int) error {
-		query, err := bindQuery(s.query, record, row)
+		query, err := bindQuery(s.query, record, row, s.conn.escapeMode)
 		if err != nil {
 			return err
 		}
@@ -133,8 +133,9 @@ func (s *statementImpl) forEachBinding(callback func(arrow.RecordBatch, int) err
 // scanPlaceholders walks a query and calls onPlaceholder for every '?' that is
 // really a parameter marker, passing the index of the '?' and the index just
 // past it. Question marks inside string/identifier literals or comments are
-// skipped so they never consume a bound value.
-func scanPlaceholders(query string, onPlaceholder func(index, next int) error) error {
+// skipped so they never consume a bound value. Under escapeQuote a backslash
+// is an ordinary character, so it cannot hide a closing quote.
+func scanPlaceholders(query string, mode escapeMode, onPlaceholder func(index, next int) error) error {
 	quote := byte(0)
 	escaped := false
 	lineComment := false
@@ -160,7 +161,7 @@ func scanPlaceholders(query string, onPlaceholder func(index, next int) error) e
 				escaped = false
 				continue
 			}
-			if character == '\\' {
+			if character == '\\' && mode != escapeQuote {
 				escaped = true
 				continue
 			}
@@ -196,9 +197,9 @@ func scanPlaceholders(query string, onPlaceholder func(index, next int) error) e
 	return nil
 }
 
-func countPlaceholders(query string) int {
+func countPlaceholders(query string, mode escapeMode) int {
 	count := 0
-	_ = scanPlaceholders(query, func(_, _ int) error {
+	_ = scanPlaceholders(query, mode, func(_, _ int) error {
 		count++
 		return nil
 	})
@@ -221,24 +222,24 @@ func (s *statementImpl) requireBinding() error {
 	if s.bound != nil || s.boundStream != nil {
 		return nil
 	}
-	if countPlaceholders(s.query) == 0 {
+	if countPlaceholders(s.query, s.conn.escapeMode) == 0 {
 		return nil
 	}
 	return adbc.Error{Code: adbc.StatusInvalidState, Msg: "query has parameter placeholders but no data is bound"}
 }
 
-func bindQuery(query string, record arrow.RecordBatch, row int) (string, error) {
+func bindQuery(query string, record arrow.RecordBatch, row int, mode escapeMode) (string, error) {
 	var result strings.Builder
 	var bindErr error
 	last := 0
 	column := 0
 
-	_ = scanPlaceholders(query, func(index, next int) error {
+	_ = scanPlaceholders(query, mode, func(index, next int) error {
 		if column >= int(record.NumCols()) {
 			bindErr = adbc.Error{Code: adbc.StatusInvalidArgument, Msg: "not enough bound values for query placeholders"}
 			return bindErr
 		}
-		literal, err := arrowValueSQL(record.Column(column), row)
+		literal, err := arrowValueSQL(record.Column(column), row, mode)
 		if err != nil {
 			bindErr = adbc.Error{Code: adbc.StatusNotImplemented, Msg: fmt.Sprintf("cannot bind parameter %d: %v", column+1, err)}
 			return bindErr

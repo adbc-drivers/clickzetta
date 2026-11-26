@@ -77,6 +77,9 @@ type driverImpl struct {
 // NewDriver creates a new ClickZetta driver using the given Arrow allocator.
 func NewDriver(alloc memory.Allocator) adbc.Driver {
 	info := driverbase.DefaultDriverInfo("ClickZetta")
+	// Development builds report "unknown", a value the ADBC validation suite
+	// accepts. Release builds set -ldflags -X .../driverbase.infoDriverVersion,
+	// which NewDriverImplBase registers over this default.
 	if err := info.RegisterInfoCode(adbc.InfoDriverVersion, "unknown"); err != nil {
 		panic(err)
 	}

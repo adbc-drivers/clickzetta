@@ -100,6 +100,18 @@ func redactedDSN(config *goclickzetta.Config) string {
 	return goclickzetta.DSN(&cloned)
 }
 
+// connectionEscapeMode reads the string-literal convention from the
+// connection parameters, the same place goclickzetta reads it from.
+func connectionEscapeMode(config *goclickzetta.Config) (escapeMode, error) {
+	value := ""
+	if config.Params != nil {
+		if param, ok := config.Params[escapeModeParam]; ok && param != nil {
+			value = *param
+		}
+	}
+	return parseEscapeMode(value)
+}
+
 func normalizeServiceURL(service, protocol string) string {
 	service = strings.TrimRight(service, "/")
 	if service == "" || strings.Contains(service, "://") {
@@ -116,6 +128,13 @@ func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 	ctx, span := driverbase.StartSpan(ctx, "databaseImpl.Open", d)
 	defer driverbase.EndSpan(span, nil)
 
+	d.mu.RLock()
+	mode, err := connectionEscapeMode(d.cfg)
+	d.mu.RUnlock()
+	if err != nil {
+		return nil, adbc.Error{Code: adbc.StatusInvalidArgument, Msg: err.Error()}
+	}
+
 	conn, err := d.initializeConnection(ctx)
 	if err != nil {
 		return nil, err
@@ -124,6 +143,7 @@ func (d *databaseImpl) Open(ctx context.Context) (adbc.Connection, error) {
 	c := &connectionImpl{
 		ConnectionImplBase: driverbase.NewConnectionImplBase(&d.DatabaseImplBase),
 		conn:               conn,
+		escapeMode:         mode,
 	}
 
 	adbcConnection := driverbase.NewConnectionBuilder(c).
