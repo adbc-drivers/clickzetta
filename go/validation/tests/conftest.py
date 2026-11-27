@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import sys
 from pathlib import Path
 
@@ -24,10 +25,22 @@ from adbc_drivers_validation.tests.conftest import (  # noqa: F401
     db_kwargs,
     manual_test,
     noci,
-    pytest_collection_modifyitems,
 )
 
 from . import clickzetta
+
+_collect_results = adbc_drivers_validation.tests.conftest.pytest_collection_modifyitems
+
+
+def pytest_collection_modifyitems(session, config, items) -> None:
+    _collect_results(session, config, items)
+    # The suite is meaningless without an instance, and CI runs it with the
+    # credentials in the "ClickZetta CI" environment. Report that instead of
+    # failing every test with the same connection error.
+    if not os.environ.get("CLICKZETTA_SERVICE"):
+        skip = pytest.mark.skip(reason="CLICKZETTA_SERVICE not set")
+        for item in items:
+            item.add_marker(skip)
 
 
 def pytest_addoption(parser):
