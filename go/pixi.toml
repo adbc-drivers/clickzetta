@@ -1,10 +1,10 @@
-# Copyright (c) 2025 ADBC Drivers Contributors
+# Copyright (c) 2025-2026 ADBC Drivers Contributors
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#         http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -12,23 +12,42 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# !!!! AUTO-GENERATED FILE.  DO NOT EDIT. !!!!
+# USE adbc-gen-workflow (see adbc-drivers/dev) TO UPDATE THIS FILE.
+
 [workspace]
 authors = ["ADBC Drivers Contributors"]
 channels = ["conda-forge"]
-name = "clickzetta-adbc-go"
-platforms = ["linux-64", "linux-aarch64", "osx-arm64", "win-64"]
+name = "adbc-driver-clickzetta"
+platforms = ["linux-64", "osx-arm64", "win-64", "linux-aarch64", "win-arm64"]
 version = "0.1.0"
 
 [tasks]
-build-driver = "python validation/build_driver.py"
-validate = { cmd = "pytest -vvs --junit-xml=validation-report.xml -rfEsxX validation/tests/", depends-on = ["build-driver"] }
+make = "adbc-make run build VERBOSE=true"
+test = "go test -tags assert -v ./..."
+release = "adbc-release"
+validate = "pytest -vvs --junit-xml=validation-report.xml -rfEsxX validation/tests/"
+gendocs = "python -m validation.tests.generate_documentation"
 
 [dependencies]
-python = ">=3.12,<3.14"
-pytest = ">=8,<10"
+python = ">=3.14.3,<3.15"
 
 [pypi-dependencies]
-adbc-driver-manager = ">=1.12,<2"
-# Pinned: the local validation/queries overrides are written against the layout
-# before upstream split type/select/timestamp into timestamp0..timestamp9.
-adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation", rev = "15740457aae82b01518ab425abeb77466a20488c" }
+adbc-drivers-dev = { git = "https://github.com/adbc-drivers/dev" }
+
+[target.linux-64.pypi-dependencies]
+adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation" }
+
+[target.osx-arm64.pypi-dependencies]
+adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation" }
+
+[target.win-64.pypi-dependencies]
+adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation" }
+
+[target.linux-aarch64.pypi-dependencies]
+adbc-drivers-validation = { git = "https://github.com/adbc-drivers/validation" }
+
+# We only support make and ci/test_package.py, not validation (as PyArrow is not available)
+[target.win-arm64.pypi-dependencies]
+adbc-driver-manager = ">=1.13.0"
+pytest = ">=9.2,<10"

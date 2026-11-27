@@ -14,3 +14,7 @@
 
 .github/pull_request_template.md
 */go.sum
+*/pixi.lock
+go/license.tpl
+go/validation/queries/*/*.json
+go/validation/queries/*/*.sql

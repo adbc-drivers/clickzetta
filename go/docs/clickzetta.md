@@ -39,16 +39,16 @@ To connect, configure the connection options below to match your environment and
 from adbc_driver_manager import dbapi
 
 conn = dbapi.connect(
-  driver="clickzetta",
-  db_kwargs = {
-    "adbc.clickzetta.service": "your-service-endpoint",
-    "adbc.clickzetta.workspace": "your-workspace",
-    "adbc.clickzetta.instance": "your-instance",
-    "adbc.clickzetta.vcluster": "your-vcluster",
-    "username": "your-username",
-    "password": "your-password",
-    "adbc.clickzetta.schema": "public"
-  }
+    driver="clickzetta",
+    db_kwargs={
+        "adbc.clickzetta.service": "your-service-endpoint",
+        "adbc.clickzetta.workspace": "your-workspace",
+        "adbc.clickzetta.instance": "your-instance",
+        "adbc.clickzetta.vcluster": "your-vcluster",
+        "username": "your-username",
+        "password": "your-password",
+        "adbc.clickzetta.schema": "public",
+    },
 )
 ```
 

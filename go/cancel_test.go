@@ -82,7 +82,7 @@ func TestContextDeadlineCancelsServerJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer statement.Close(t.Context())
+	defer func() { _ = statement.Close(context.Background()) }()
 	if err := statement.SetSqlQuery(t.Context(), "SELECT 1"); err != nil {
 		t.Fatal(err)
 	}

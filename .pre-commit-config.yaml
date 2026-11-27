@@ -13,31 +13,57 @@
 # limitations under the License.
 
 repos:
-  # General hooks
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
-    hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
-      - id: check-yaml
-      - id: check-added-large-files
-      - id: check-merge-conflict
-      - id: mixed-line-ending
-        args: ['--fix=lf']
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+  hooks:
+    - id: ruff-check
+      name: "ruff check (isort)"
+      args: ["--select", "I", "--fix"]
+    - id: ruff-check
+      args: ["--fix"]
+    - id: ruff-format
 
-  # Go formatting and linting
-  - repo: https://github.com/golangci/golangci-lint
-    rev: v2.15.0
-    hooks:
-      - id: golangci-lint
-        args: ['--config=.golangci.toml']
-        entry: bash -c 'cd go && golangci-lint run --config=../.golangci.toml'
-        files: \.go$
-        types: [go]
+- repo: https://github.com/codespell-project/codespell
+  rev: 57b21406f092110c18776e39b0bda50d37c945c8  # frozen: v2.4.3
+  hooks:
+  - id: codespell
+    exclude: >
+        (?x)^(
+            .*go\.sum
+        )$
 
-  - repo: https://github.com/dnephin/pre-commit-golang
-    rev: v0.5.1
-    hooks:
-      - id: go-fmt
-      - id: go-mod-tidy
-        args: ['-C', 'go']
+- repo: https://github.com/golangci/golangci-lint
+  rev: 49ff9b7f5e2eca29d113af14fbf722b87b22b50a  # frozen: v2.15.0
+  hooks:
+  - id: golangci-lint
+    name: lint
+    entry: bash -c 'cd go && golangci-lint run --fix --timeout 5m'
+    types_or: [go, go-mod]
+
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+  hooks:
+  - id: check-added-large-files
+    args: ["--enforce-all"]
+  - id: check-case-conflict
+  - id: check-executables-have-shebangs
+  - id: check-yaml
+  - id: detect-private-key
+  - id: end-of-file-fixer
+  - id: mixed-line-ending
+    args: [--fix=lf]
+  - id: trailing-whitespace
+
+- repo: https://github.com/adbc-drivers/dev
+  rev: 0c94e3235eee46cc3ace6aa63daa203f3abcf53d  # frozen: v0.1.0
+  hooks:
+  - id: rat
+
+- repo: local
+  hooks:
+  - id: gofix
+    name: go fix
+    language: system
+    types: [go]
+    entry: bash -c 'cd go && go fix'
+    pass_filenames: false

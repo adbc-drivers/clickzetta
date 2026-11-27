@@ -57,6 +57,8 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
 ### Fixed
 
+- Bulk ingestion with `mode="create"` accepts dictionary-encoded columns and
+  creates them with the dictionary's value type.
 - `GetObjects` honors the `tableTypes` filter and reports correct column
   ordinals for partition columns and filtered columns.
 - Placeholders inside comments and quoted literals are no longer bound.

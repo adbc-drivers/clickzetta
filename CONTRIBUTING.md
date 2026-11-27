@@ -16,8 +16,8 @@
 
 # How to Contribute
 
-All contributors are expected to follow the local [Code of
-Conduct](CODE_OF_CONDUCT.md).
+All contributors are expected to follow the [Code of
+Conduct](https://github.com/adbc-drivers/clickzetta?tab=coc-ov-file#readme).
 
 ## Reporting Issues and Making Feature Requests
 
@@ -26,7 +26,8 @@ https://github.com/adbc-drivers/clickzetta/issues
 
 Potential security vulnerabilities should be reported to
 [security@adbc-drivers.org](mailto:security@adbc-drivers.org) instead. See
-the [Security Policy](SECURITY.md).
+the [Security
+Policy](https://github.com/adbc-drivers/clickzetta?tab=security-ov-file#readme).
 
 ## Build and Test
 
@@ -56,11 +57,29 @@ export CLICKZETTA_SCHEMA="public"
 go test -tags=integration ./...
 ```
 
-Run the upstream ADBC driver validation suite using [pixi](https://pixi.sh/):
+Build the shared library with [pixi](https://pixi.sh/). This uses the same
+`adbc-make` tooling as CI and writes `build/libadbc_driver_clickzetta.{so,dylib,dll}`:
 
 ```shell
 cd go
+pixi run make
+```
+
+Then run the ADBC driver validation suite against it, using the same
+environment variables as the integration tests, and generate the driver
+documentation from the results:
+
+```shell
 pixi run validate
+pixi run gendocs --output generated/
+```
+
+The CI workflows under `.github/workflows/` and `go/pixi.toml` are generated
+from `.github/workflows/generate.toml`. Edit that file and regenerate instead
+of editing the generated files:
+
+```shell
+uvx --from git+https://github.com/adbc-drivers/dev adbc-gen-workflow generate $(pwd)
 ```
 
 Code style, linting, and other static checks are enforced via

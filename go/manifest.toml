@@ -12,29 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
-import subprocess
-import sys
+name = "ADBC Driver Foundry Driver for ClickZetta"
+description = "An ADBC driver for ClickZetta Lakehouse developed by the ADBC Driver Foundry"
+publisher = "ADBC Drivers Contributors"
+license = "Apache-2.0"
 
-
-def main() -> None:
-    extension = {"darwin": "dylib", "win32": "dll"}.get(sys.platform, "so")
-    output = Path("build") / f"libadbc_driver_clickzetta.{extension}"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            "go",
-            "build",
-            "-tags",
-            "driverlib",
-            "-buildmode=c-shared",
-            "-o",
-            str(output),
-            "./pkg/",
-        ],
-        check=True,
-    )
-
-
-if __name__ == "__main__":
-    main()
+[ADBC]
+version = "v1.1.0"
