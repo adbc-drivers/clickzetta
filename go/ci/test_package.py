@@ -24,10 +24,10 @@ def test_package() -> None:
         adbc_driver_manager.dbapi.connect(
             driver="clickzetta",
             db_kwargs={
-                "adbc.clickzetta.service": "http://127.0.0.1:9",
-                "adbc.clickzetta.workspace": "w",
-                "adbc.clickzetta.instance": "i",
-                "adbc.clickzetta.vcluster": "v",
+                "clickzetta.service": "http://127.0.0.1:9",
+                "clickzetta.workspace": "w",
+                "clickzetta.instance": "i",
+                "clickzetta.vcluster": "v",
                 "username": "u",
                 "password": "p",
             },

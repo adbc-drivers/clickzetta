@@ -99,14 +99,14 @@ func main() {
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `adbc.clickzetta.service` | ClickZetta service endpoint | Yes |
-| `adbc.clickzetta.workspace` | Workspace name | Yes |
-| `adbc.clickzetta.instance` | Instance name | Yes |
-| `adbc.clickzetta.vcluster` | Virtual cluster name | Yes |
+| `clickzetta.service` | ClickZetta service endpoint | Yes |
+| `clickzetta.workspace` | Workspace name | Yes |
+| `clickzetta.instance` | Instance name | Yes |
+| `clickzetta.vcluster` | Virtual cluster name | Yes |
 | `username` | Username for authentication | Yes |
 | `password` | Password for authentication | Yes |
-| `adbc.clickzetta.schema` | Default schema | No |
-| `adbc.clickzetta.protocol` | Service protocol override | No |
+| `clickzetta.schema` | Default schema | No |
+| `clickzetta.protocol` | Service protocol override | No |
 
 ## Supported Data Types
 

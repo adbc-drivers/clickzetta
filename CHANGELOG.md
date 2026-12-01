@@ -36,6 +36,10 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
 ### Changed
 
+- Driver-specific options drop the `adbc.` prefix, following the ADBC Driver
+  Foundry style guide: `clickzetta.service`, `clickzetta.workspace`,
+  `clickzetta.instance`, `clickzetta.vcluster`, `clickzetta.schema` and
+  `clickzetta.protocol`.
 - Each `Database.Open` creates an independent connection, so current
   catalog/schema changes no longer leak between connections.
 - `GetOption` no longer exposes credentials: the password option returns
