@@ -40,7 +40,7 @@ class TestConnection(BaseTestConnection):
             for obj in objects
             for schema in obj["catalog_db_schemas"]
         ]
-        assert list(sorted(set(schemas))) == list(sorted(schemas))
+        assert sorted(set(schemas)) == sorted(schemas)
         assert driver.features.current_schema in schemas
 
     def test_get_objects_table_not_exist(
@@ -70,7 +70,7 @@ class TestConnection(BaseTestConnection):
             for schema in obj["catalog_db_schemas"]
             for table in schema["db_schema_tables"]
         ]
-        assert list(sorted(set(tables))) == list(sorted(tables))
+        assert sorted(set(tables)) == sorted(tables)
         table_id = (driver.features.current_schema, table_name)
         assert table_id not in tables
 
@@ -95,10 +95,11 @@ class TestConnection(BaseTestConnection):
             for schema in obj["catalog_db_schemas"]
             for table in schema["db_schema_tables"]
         ]
-        assert list(sorted(set(tables))) == list(sorted(tables))
+        assert sorted(set(tables)) == sorted(tables)
         # Adjust table_id format for ClickZetta (no catalog)
         assert (table_id[1], table_id[2]) in tables or table_id in tables
 
 
 def pytest_generate_tests(metafunc) -> None:
-    return generate_tests(clickzetta.QUIRKS, metafunc)
+    quirks = [clickzetta.get_quirks(metafunc.config.getoption("vendor_version"))]
+    return generate_tests(quirks, metafunc)

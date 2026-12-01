@@ -268,7 +268,17 @@ func checkIngestSchema(schema *arrow.Schema) error {
 	return nil
 }
 
+// valueType unwraps dictionary encoding: the column stores, and is created
+// with, the type of its dictionary values.
+func valueType(dataType arrow.DataType) arrow.DataType {
+	if dictionary, ok := dataType.(*arrow.DictionaryType); ok {
+		return valueType(dictionary.ValueType)
+	}
+	return dataType
+}
+
 func supportsIngestType(dataType arrow.DataType) bool {
+	dataType = valueType(dataType)
 	switch dataType.ID() {
 	case arrow.BOOL,
 		arrow.INT8, arrow.INT16, arrow.INT32, arrow.INT64,
@@ -285,7 +295,7 @@ func supportsIngestType(dataType arrow.DataType) bool {
 }
 
 func checkDecimalPrecision(dataType arrow.DataType) error {
-	decimalType, ok := dataType.(arrow.DecimalType)
+	decimalType, ok := valueType(dataType).(arrow.DecimalType)
 	if !ok {
 		return nil
 	}
@@ -299,6 +309,7 @@ func checkDecimalPrecision(dataType arrow.DataType) error {
 }
 
 func clickZettaType(dataType arrow.DataType) string {
+	dataType = valueType(dataType)
 	// Covers all four Arrow decimal widths (32/64/128/256) in one rule; a
 	// per-width switch silently mistypes the widths it forgets.
 	if decimalType, ok := dataType.(arrow.DecimalType); ok {

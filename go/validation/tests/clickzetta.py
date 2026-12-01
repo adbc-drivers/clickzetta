@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import functools
 import re
 from pathlib import Path
 
@@ -89,4 +90,9 @@ class ClickZettaQuirks(model.DriverQuirks):
         return quirks.split_statement(statement, dialect=self.name)
 
 
-QUIRKS = [ClickZettaQuirks()]
+@functools.cache
+def get_quirks(version: str) -> ClickZettaQuirks:
+    quirks = ClickZettaQuirks()
+    if version != quirks.short_version and version != "latest":
+        raise ValueError(f"Unsupported ClickZetta version: {version}")
+    return quirks

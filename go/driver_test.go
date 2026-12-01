@@ -236,7 +236,7 @@ func (q *ClickZettaQuirks) SupportsErrorIngestIncompatibleSchema() bool { return
 func (q *ClickZettaQuirks) Catalog() string                             { return q.catalog }
 func (q *ClickZettaQuirks) DBSchema() string                            { return q.dbSchema }
 
-func (q *ClickZettaQuirks) GetMetadata(code adbc.InfoCode) interface{} {
+func (q *ClickZettaQuirks) GetMetadata(code adbc.InfoCode) any {
 	return q.metadata[code]
 }
 

@@ -20,40 +20,38 @@ This repository contains [ADBC drivers](https://arrow.apache.org/adbc/) for [Cli
 
 ## Installation
 
-### Go
+Pre-packaged builds of the driver will be available for various platforms
+from the [Columnar](https://columnar.tech) CDN once released. They can be
+installed by any tool that supports [ADBC](https://arrow.apache.org/adbc/)
+Driver Manifests, such as [dbc](https://columnar.tech/dbc):
+
+```sh
+dbc install clickzetta
+```
+
+To use the driver from Go directly:
 
 ```bash
 go get github.com/adbc-drivers/clickzetta/go
 ```
 
-See [Building](#building) if you would rather build the drivers yourself.
+See [Building](#building) if you would rather build the driver yourself.
 
 ## Usage
 
-See language-specific documentation:
-
-- [Go](go/README.md)
+See the [driver documentation](go/docs/clickzetta.md) for connection options
+and the [Go README](go/README.md) for a Go example.
 
 ## Building
 
-```bash
-cd go
-go build ./...
-go build -tags driverlib -buildmode=c-shared -o build/libadbc_driver_clickzetta.so ./pkg/
-```
-
-Use `.dylib` instead of `.so` on macOS and `.dll` on Windows. Tagged releases
-publish prebuilt archives for Linux, macOS, and Windows.
-
-For more details, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Release maintainers should follow [RELEASING.md](RELEASING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Security issues must follow [SECURITY.md](SECURITY.md).
+Security issues must follow the [Security
+Policy](https://github.com/adbc-drivers/clickzetta?tab=security-ov-file#readme).
 
 ## License
 

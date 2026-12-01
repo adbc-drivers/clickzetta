@@ -1,0 +1,32 @@
+# Copyright (c) 2025 ADBC Drivers Contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#         http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+driver = "clickzetta"
+
+[lang.go.test]
+environment = "ClickZetta CI"
+
+[[lang.go.validation.configs]]
+environment = "ClickZetta CI"
+
+# Without these secrets, integration tests skip themselves and validation fails
+# to connect; configure them in the "ClickZetta CI" environment.
+[secrets]
+CLICKZETTA_SERVICE = { secret = "CLICKZETTA_SERVICE", contexts = ["test", "validate"] }
+CLICKZETTA_WORKSPACE = { secret = "CLICKZETTA_WORKSPACE", contexts = ["test", "validate"] }
+CLICKZETTA_INSTANCE = { secret = "CLICKZETTA_INSTANCE", contexts = ["test", "validate"] }
+CLICKZETTA_VCLUSTER = { secret = "CLICKZETTA_VCLUSTER", contexts = ["test", "validate"] }
+CLICKZETTA_USERNAME = { secret = "CLICKZETTA_USERNAME", contexts = ["test", "validate"] }
+CLICKZETTA_PASSWORD = { secret = "CLICKZETTA_PASSWORD", contexts = ["test", "validate"] }
+CLICKZETTA_SCHEMA = { secret = "CLICKZETTA_SCHEMA", contexts = ["test", "validate"] }

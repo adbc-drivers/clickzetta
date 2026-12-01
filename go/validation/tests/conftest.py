@@ -12,10 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
 import sys
 from pathlib import Path
 
 import adbc_drivers_validation.model
+import adbc_drivers_validation.tests.conftest
 import pytest
 from adbc_drivers_validation.tests.conftest import (  # noqa: F401
     conn,
@@ -23,18 +25,34 @@ from adbc_drivers_validation.tests.conftest import (  # noqa: F401
     db_kwargs,
     manual_test,
     noci,
-    pytest_addoption,
-    pytest_collection_modifyitems,
 )
 
-from .clickzetta import ClickZettaQuirks
+from . import clickzetta
+
+_collect_results = adbc_drivers_validation.tests.conftest.pytest_collection_modifyitems
+
+
+def pytest_collection_modifyitems(session, config, items) -> None:
+    _collect_results(session, config, items)
+    # The suite is meaningless without an instance, and CI runs it with the
+    # credentials in the "ClickZetta CI" environment. Report that instead of
+    # failing every test with the same connection error.
+    if not os.environ.get("CLICKZETTA_SERVICE"):
+        skip = pytest.mark.skip(reason="CLICKZETTA_SERVICE not set")
+        for item in items:
+            item.add_marker(skip)
+
+
+def pytest_addoption(parser):
+    adbc_drivers_validation.tests.conftest.pytest_addoption(parser)
+    parser.addoption("--vendor-version", action="store", default="latest")
 
 
 @pytest.fixture(scope="session")
-def driver(request) -> adbc_drivers_validation.model.DriverQuirks:
+def driver(request, pytestconfig) -> adbc_drivers_validation.model.DriverQuirks:
     driver = request.param
-    assert driver.startswith("clickzetta:")
-    return ClickZettaQuirks()
+    assert driver.startswith("clickzetta")
+    return clickzetta.get_quirks(pytestconfig.getoption("vendor_version"))
 
 
 @pytest.fixture(scope="session")

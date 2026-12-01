@@ -21,4 +21,5 @@ from . import clickzetta
 
 
 def pytest_generate_tests(metafunc) -> None:
-    return generate_tests(clickzetta.QUIRKS, metafunc)
+    quirks = [clickzetta.get_quirks(metafunc.config.getoption("vendor_version"))]
+    return generate_tests(quirks, metafunc)

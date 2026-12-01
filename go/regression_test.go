@@ -414,6 +414,34 @@ func TestClickZettaTypeMapsEveryDecimalWidth(t *testing.T) {
 	}
 }
 
+func TestIngestSchemaAcceptsDictionaryColumns(t *testing.T) {
+	// Values were already decoded on insert, but the schema check and CREATE
+	// TABLE rejected the dictionary type itself before any row was written.
+	for _, testCase := range []struct {
+		valueType arrow.DataType
+		expected  string
+	}{
+		{arrow.BinaryTypes.String, "STRING"},
+		{arrow.BinaryTypes.LargeString, "STRING"},
+		{&arrow.Decimal128Type{Precision: 10, Scale: 2}, "DECIMAL(10, 2)"},
+	} {
+		dictType := &arrow.DictionaryType{IndexType: arrow.PrimitiveTypes.Int32, ValueType: testCase.valueType}
+		schema := arrow.NewSchema([]arrow.Field{{Name: "value", Type: dictType, Nullable: true}}, nil)
+		if err := checkIngestSchema(schema); err != nil {
+			t.Errorf("checkIngestSchema(%s) = %v, want nil", dictType, err)
+		}
+		if actual := clickZettaType(dictType); actual != testCase.expected {
+			t.Errorf("clickZettaType(%s) = %q, want %q", dictType, actual, testCase.expected)
+		}
+	}
+
+	oversized := &arrow.DictionaryType{IndexType: arrow.PrimitiveTypes.Int32, ValueType: &arrow.Decimal256Type{Precision: 50, Scale: 0}}
+	schema := arrow.NewSchema([]arrow.Field{{Name: "value", Type: oversized}}, nil)
+	if err := checkIngestSchema(schema); err == nil {
+		t.Error("dictionary of an oversized decimal was accepted")
+	}
+}
+
 func TestArrowValueSQLEmitsFixedNotationDecimals(t *testing.T) {
 	allocator := memory.NewCheckedAllocator(memory.DefaultAllocator)
 	defer allocator.AssertSize(t, 0)

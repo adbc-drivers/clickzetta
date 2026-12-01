@@ -12,14 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Generate documentation for the ClickZetta driver."""
+import argparse
+from pathlib import Path
 
-from adbc_drivers_validation.tests.generate_documentation import (
-    generate_tests,
-)
+from adbc_drivers_validation import generate_documentation
 
 from . import clickzetta
 
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
 
-def pytest_generate_tests(metafunc) -> None:
-    return generate_tests(clickzetta.QUIRKS, metafunc)
+    template = Path(__file__).parent.parent.parent / "docs/clickzetta.md"
+    template = template.resolve()
+
+    reports = [report.resolve() for report in Path(".").glob("validation-report*.xml")]
+    generate_documentation.generate(
+        "clickzetta",
+        lambda version, vendor: clickzetta.get_quirks(version),
+        [
+            ("clickzetta", "ClickZetta"),
+        ],
+        reports,
+        template,
+        args.output.resolve(),
+    )
