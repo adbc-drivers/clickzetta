@@ -185,20 +185,23 @@ See [validation/README.md](validation/README.md) for instructions on running the
 
 ```
 clickzetta/go/
-├── driver.go           # Driver entry point (cgo exports)
+├── driver.go           # Driver constructor, options and driver info
 ├── database.go         # Database options and connection creation
 ├── connection.go       # Connection implementation and catalog/schema switching
 ├── statement.go        # Statement lifecycle and query/ingest/bind modes
 ├── binding.go          # Parameter binding and placeholder replacement
-├── ingest.go           # Bulk ingestion (CREATE + INSERT via RecordReader)
+├── ingest.go           # Bulk ingestion (CREATE + INSERT)
 ├── metadata.go         # GetObjects, GetTableSchema, catalog introspection
-├── query.go            # Query execution and Arrow result conversion
+├── query.go            # Query execution and server-side cancellation
 ├── record_reader.go    # RecordReader for streaming query results
-├── pkg/
-│   └── driver.go       # C shared library entry point (AdbcDriverInit)
+├── pkg/                # Generated C shared library entry point (AdbcDriverInit)
+├── ci/                 # Package smoke test run by CI
 ├── docs/
-│   └── clickzetta.md   # Driver documentation for adbc-drivers.org
-├── pixi.toml           # Python validation environment (pixi tasks)
+│   └── clickzetta.md   # Driver documentation template for adbc-drivers.org
+├── adbc-make.toml      # Shared library build configuration (adbc-make)
+├── manifest.toml       # Driver package manifest
+├── license.tpl         # Third-party license template for packages
+├── pixi.toml           # Generated pixi tasks (make, validate, gendocs)
 └── validation/
     ├── queries/        # ClickZetta-specific query overrides
     └── tests/          # Upstream ADBC driver validation suite
