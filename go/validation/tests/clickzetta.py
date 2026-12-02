@@ -50,13 +50,14 @@ class ClickZettaQuirks(model.DriverQuirks):
     )
     setup = model.DriverSetup(
         database={
-            "adbc.clickzetta.service": model.FromEnv("CLICKZETTA_SERVICE"),
-            "adbc.clickzetta.workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
-            "adbc.clickzetta.instance": model.FromEnv("CLICKZETTA_INSTANCE"),
-            "adbc.clickzetta.vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
-            "username": model.FromEnv("CLICKZETTA_USERNAME"),
-            "password": model.FromEnv("CLICKZETTA_PASSWORD"),
-            "adbc.clickzetta.schema": model.FromEnv("CLICKZETTA_SCHEMA"),
+            "clickzetta.service": model.FromEnv("CLICKZETTA_SERVICE"),
+            "clickzetta.workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
+            "clickzetta.instance": model.FromEnv("CLICKZETTA_INSTANCE"),
+            "clickzetta.vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
+            "username": model.FromEnv("CLICKZETTA_USERNAME", optional=True),
+            "password": model.FromEnv("CLICKZETTA_PASSWORD", optional=True),
+            "clickzetta.pat": model.FromEnv("CLICKZETTA_PAT", optional=True),
+            "clickzetta.schema": model.FromEnv("CLICKZETTA_SCHEMA"),
         },
         connection={},
         statement={},

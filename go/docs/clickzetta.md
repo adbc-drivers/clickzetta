@@ -41,13 +41,13 @@ from adbc_driver_manager import dbapi
 conn = dbapi.connect(
     driver="clickzetta",
     db_kwargs={
-        "adbc.clickzetta.service": "your-service-endpoint",
-        "adbc.clickzetta.workspace": "your-workspace",
-        "adbc.clickzetta.instance": "your-instance",
-        "adbc.clickzetta.vcluster": "your-vcluster",
+        "clickzetta.service": "your-service-endpoint",
+        "clickzetta.workspace": "your-workspace",
+        "clickzetta.instance": "your-instance",
+        "clickzetta.vcluster": "your-vcluster",
         "username": "your-username",
         "password": "your-password",
-        "adbc.clickzetta.schema": "public",
+        "clickzetta.schema": "public",
     },
 )
 ```
@@ -58,14 +58,15 @@ Note: The example above is for Python using the [adbc-driver-manager](https://py
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `adbc.clickzetta.service` | ClickZetta service endpoint | Yes |
-| `adbc.clickzetta.workspace` | Workspace name | Yes |
-| `adbc.clickzetta.instance` | Instance name | Yes |
-| `adbc.clickzetta.vcluster` | Virtual cluster name | Yes |
+| `clickzetta.service` | ClickZetta service endpoint | Yes |
+| `clickzetta.workspace` | Workspace name | Yes |
+| `clickzetta.instance` | Instance name | Yes |
+| `clickzetta.vcluster` | Virtual cluster name | Yes |
 | `username` | Username for authentication | Yes |
 | `password` | Password for authentication | Yes |
-| `adbc.clickzetta.schema` | Default schema | No |
-| `adbc.clickzetta.protocol` | Service protocol override | No |
+| `clickzetta.schema` | Default schema | No |
+| `clickzetta.protocol` | Service protocol override | No |
+| `clickzetta.pat` | Personal access token (alternative to username/password) | No |
 
 ### Connection String Format
 

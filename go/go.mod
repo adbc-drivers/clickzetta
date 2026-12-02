@@ -20,7 +20,7 @@ require (
 	github.com/adbc-drivers/driverbase-go/driverbase v0.0.0-20261120232206-b3530c1ce383
 	github.com/apache/arrow-adbc/go/adbc v1.13.0
 	github.com/apache/arrow-go/v18 v18.9.0
-	github.com/clickzetta/goclickzetta v0.0.22
+	github.com/clickzetta/goclickzetta v0.0.23
 	github.com/stretchr/testify v1.12.1
 )
 

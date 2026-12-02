@@ -42,12 +42,13 @@ import (
 
 const (
 	// Connection options
-	OptionService        = "adbc.clickzetta.service"
-	OptionWorkspace      = "adbc.clickzetta.workspace"
-	OptionInstance       = "adbc.clickzetta.instance"
-	OptionVirtualCluster = "adbc.clickzetta.vcluster"
-	OptionSchema         = "adbc.clickzetta.schema"
-	OptionProtocol       = "adbc.clickzetta.protocol"
+	OptionService        = "clickzetta.service"
+	OptionWorkspace      = "clickzetta.workspace"
+	OptionInstance       = "clickzetta.instance"
+	OptionVirtualCluster = "clickzetta.vcluster"
+	OptionSchema         = "clickzetta.schema"
+	OptionProtocol       = "clickzetta.protocol"
+	OptionPAT            = "clickzetta.pat"
 	OptionUsername       = adbc.OptionKeyUsername
 	OptionPassword       = adbc.OptionKeyPassword
 )

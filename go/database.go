@@ -92,6 +92,7 @@ func cloneConfig(config *goclickzetta.Config) goclickzetta.Config {
 func redactedDSN(config *goclickzetta.Config) string {
 	cloned := cloneConfig(config)
 	cloned.Password = ""
+	cloned.PAT = ""
 	for key, value := range cloned.Params {
 		if value == nil {
 			delete(cloned.Params, key)
@@ -184,6 +185,9 @@ func (d *databaseImpl) GetOption(ctx context.Context, key string) (string, error
 	case OptionPassword:
 		// Write-only: reading credentials back would let them leak into logs.
 		return "", adbc.Error{Code: adbc.StatusNotFound, Msg: "option " + key + " is write-only"}
+	case OptionPAT:
+		// Write-only for the same reason as OptionPassword.
+		return "", adbc.Error{Code: adbc.StatusNotFound, Msg: "option " + key + " is write-only"}
 	default:
 		return d.DatabaseImplBase.GetOption(ctx, key)
 	}
@@ -232,6 +236,8 @@ func (d *databaseImpl) SetOption(ctx context.Context, key, value string) error {
 		d.cfg.Schema = value
 	case OptionProtocol:
 		d.cfg.Protocol = value
+	case OptionPAT:
+		d.cfg.PAT = value
 	case OptionUsername:
 		d.cfg.UserName = value
 	case OptionPassword:

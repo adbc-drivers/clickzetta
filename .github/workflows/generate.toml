@@ -30,3 +30,4 @@ CLICKZETTA_VCLUSTER = { secret = "CLICKZETTA_VCLUSTER", contexts = ["test", "val
 CLICKZETTA_USERNAME = { secret = "CLICKZETTA_USERNAME", contexts = ["test", "validate"] }
 CLICKZETTA_PASSWORD = { secret = "CLICKZETTA_PASSWORD", contexts = ["test", "validate"] }
 CLICKZETTA_SCHEMA = { secret = "CLICKZETTA_SCHEMA", contexts = ["test", "validate"] }
+CLICKZETTA_PAT = { secret = "CLICKZETTA_PAT", contexts = ["test", "validate"] }
