@@ -63,6 +63,8 @@ on:
         required: true
       CLICKZETTA_SCHEMA:
         required: true
+      CLICKZETTA_PAT:
+        required: true
 
 concurrency:
   group: ${{ github.repository }}-${{ github.ref }}-${{ github.workflow }}
@@ -188,6 +190,7 @@ jobs:
           CLICKZETTA_USERNAME: ${{ secrets.CLICKZETTA_USERNAME }} # zizmor: ignore[secrets-outside-env]
           CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }} # zizmor: ignore[secrets-outside-env]
           CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }} # zizmor: ignore[secrets-outside-env]
+          CLICKZETTA_PAT: ${{ secrets.CLICKZETTA_PAT }} # zizmor: ignore[secrets-outside-env]
         working-directory: go
         run: |
           set -a
@@ -335,6 +338,7 @@ jobs:
           CLICKZETTA_USERNAME: ${{ secrets.CLICKZETTA_USERNAME }} # zizmor: ignore[secrets-outside-env]
           CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }} # zizmor: ignore[secrets-outside-env]
           CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }} # zizmor: ignore[secrets-outside-env]
+          CLICKZETTA_PAT: ${{ secrets.CLICKZETTA_PAT }} # zizmor: ignore[secrets-outside-env]
         working-directory: go
         run: |
           set -a

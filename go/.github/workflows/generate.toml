@@ -1,0 +1,15 @@
+#:schema https://raw.githubusercontent.com/adbc-drivers/dev/refs/heads/main/schema/generate-schema.json
+
+repository = "(unknown)"
+driver = "(unknown)"
+private = false
+gcloud = false
+azure = false
+
+[lang]
+
+[secrets]
+
+[validation.extra-dependencies]
+
+[validation.extra-pypi-dependencies]

@@ -106,6 +106,7 @@ jobs:
       CLICKZETTA_USERNAME: ${{ secrets.CLICKZETTA_USERNAME }}
       CLICKZETTA_PASSWORD: ${{ secrets.CLICKZETTA_PASSWORD }}
       CLICKZETTA_SCHEMA: ${{ secrets.CLICKZETTA_SCHEMA }}
+      CLICKZETTA_PAT: ${{ secrets.CLICKZETTA_PAT }}
 
   report:
     name: comment on PR

@@ -107,6 +107,7 @@ func main() {
 | `password` | Password for authentication | Yes |
 | `clickzetta.schema` | Default schema | No |
 | `clickzetta.protocol` | Service protocol override | No |
+| `clickzetta.pat` | Personal access token (alternative to username/password) | No |
 
 ## Supported Data Types
 

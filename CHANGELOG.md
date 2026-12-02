@@ -36,6 +36,12 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
 ### Changed
 
+- Upgrade `goclickzetta` SDK to v0.0.23, which adds PAT (personal access token)
+  authentication support.
+- New driver option `clickzetta.pat`: when set, the driver authenticates using
+  the token instead of `username` + `password`. Both methods are still
+  supported; `clickzetta.pat` is write-only (cannot be read back via
+  `GetOption`) so the token does not appear in logs.
 - Driver-specific options drop the `adbc.` prefix, following the ADBC Driver
   Foundry style guide: `clickzetta.service`, `clickzetta.workspace`,
   `clickzetta.instance`, `clickzetta.vcluster`, `clickzetta.schema` and

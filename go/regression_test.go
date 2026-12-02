@@ -843,3 +843,37 @@ func TestIsAlreadyExistsError(t *testing.T) {
 		t.Fatal("unrelated error was recognized as already-exists")
 	}
 }
+
+func TestPATOptionIsWriteOnly(t *testing.T) {
+	// clickzetta.pat is write-only: reading it back must return an error so the
+	// token does not leak into logs via GetOption.
+	allocator := memory.NewCheckedAllocator(memory.DefaultAllocator)
+	defer allocator.AssertSize(t, 0)
+	db, err := NewDriver(allocator).NewDatabaseWithContext(context.Background(), map[string]string{
+		"clickzetta.service":   "https://example.com",
+		"clickzetta.workspace": "w",
+		"clickzetta.instance":  "i",
+		"clickzetta.vcluster":  "v",
+		"clickzetta.pat":       "secrettoken",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close(context.Background()) }()
+	gs, ok := db.(adbc.GetSetOptionsWithContext)
+	if !ok {
+		t.Fatal("database does not implement GetSetOptionsWithContext")
+	}
+	_, err = gs.GetOption(context.Background(), OptionPAT)
+	if err == nil {
+		t.Error("GetOption(OptionPAT) should return an error; PAT must be write-only")
+	}
+	// Writing and re-reading the URI must not expose the token.
+	uri, err := gs.GetOption(context.Background(), adbc.OptionKeyURI)
+	if err != nil {
+		t.Fatalf("GetOption(URI): %v", err)
+	}
+	if strings.Contains(uri, "secrettoken") {
+		t.Errorf("GetOption(URI) leaked the PAT: %q", uri)
+	}
+}

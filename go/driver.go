@@ -48,6 +48,7 @@ const (
 	OptionVirtualCluster = "clickzetta.vcluster"
 	OptionSchema         = "clickzetta.schema"
 	OptionProtocol       = "clickzetta.protocol"
+	OptionPAT            = "clickzetta.pat"
 	OptionUsername       = adbc.OptionKeyUsername
 	OptionPassword       = adbc.OptionKeyPassword
 )
