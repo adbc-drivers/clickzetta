@@ -19,7 +19,7 @@
 All notable changes are documented in this file. The project follows Semantic
 Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
-## [0.1.0] - 2026-10-27
+## [0.1.0-alpha.1] - 2026-12-07
 
 ### Added
 
@@ -79,4 +79,4 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 - Unknown statement options report `NotFound`; creating an existing table
   and appending mismatched columns report `AlreadyExists`.
 
-[0.1.0]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0
+[0.1.0-alpha.1]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.1
