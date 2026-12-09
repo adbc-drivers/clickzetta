@@ -14,7 +14,7 @@
 
 module github.com/adbc-drivers/clickzetta/go
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/adbc-drivers/driverbase-go/driverbase v0.0.0-20261120232206-b3530c1ce383
