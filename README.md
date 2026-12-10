@@ -14,9 +14,9 @@
   limitations under the License.
 -->
 
-# ADBC Drivers for ClickZetta
+# ADBC Driver for SingData
 
-This repository contains [ADBC drivers](https://arrow.apache.org/adbc/) for [ClickZetta Lakehouse](https://www.singdata.com/).
+This repository contains an [ADBC driver](https://arrow.apache.org/adbc/) for the [SingData lakehouse](https://www.singdata.com/).
 
 ## Installation
 
@@ -26,7 +26,7 @@ installed by any tool that supports [ADBC](https://arrow.apache.org/adbc/)
 Driver Manifests, such as [dbc](https://columnar.tech/dbc):
 
 ```sh
-dbc install clickzetta
+dbc install --pre singdata
 ```
 
 To use the driver from Go directly:
