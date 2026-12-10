@@ -45,7 +45,7 @@
    ```
 
    This fills in `docs/clickzetta.md` and writes the result to
-   `generated/clickzetta.md`. Run it after a full validation run; partial
+   `generated/singdata.md`. Run it after a full validation run; partial
    results may produce incomplete docs.
 
 The upstream native `TIME` cases are excluded because ClickZetta does not expose a

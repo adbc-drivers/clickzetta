@@ -37,6 +37,7 @@ repos:
   hooks:
   - id: golangci-lint
     name: lint
+    language_version: "1.27.5"
     entry: bash -c 'cd go && golangci-lint run --fix --timeout 5m'
     types_or: [go, go-mod]
 

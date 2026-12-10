@@ -22,7 +22,7 @@ def test_package() -> None:
     with (
         pytest.raises(adbc_driver_manager.dbapi.Error, match="failed to open database"),
         adbc_driver_manager.dbapi.connect(
-            driver="clickzetta",
+            driver="singdata",
             db_kwargs={
                 "clickzetta.service": "http://127.0.0.1:9",
                 "clickzetta.workspace": "w",

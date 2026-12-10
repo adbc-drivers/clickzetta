@@ -14,10 +14,12 @@
 
 module github.com/adbc-drivers/clickzetta/go
 
-go 1.26.9
+go 1.27.5
 
 require (
 	github.com/adbc-drivers/driverbase-go/driverbase v0.0.0-20261120232206-b3530c1ce383
+	github.com/adbc-drivers/driverbase-go/testutil v0.0.0-20261120232206-b3530c1ce383
+	github.com/adbc-drivers/driverbase-go/validation v0.0.0-20261120232206-b3530c1ce383
 	github.com/apache/arrow-adbc/go/adbc v1.13.0
 	github.com/apache/arrow-go/v18 v18.9.0
 	github.com/clickzetta/goclickzetta v0.0.23
@@ -25,8 +27,6 @@ require (
 )
 
 require (
-	github.com/adbc-drivers/driverbase-go/testutil v0.0.0-20261120232206-b3530c1ce383
-	github.com/adbc-drivers/driverbase-go/validation v0.0.0-20261120232206-b3530c1ce383
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/apache/thrift v0.25.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
