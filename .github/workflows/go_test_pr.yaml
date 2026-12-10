@@ -89,7 +89,7 @@ jobs:
           echo "**Remote:** ${REPOSITORY}@${REF}" >> $GITHUB_STEP_SUMMARY
 
   test:
-    uses: ./.github/workflows/go_test.yaml
+    uses: $/.github/workflows/go_test.yaml
     needs:
       - setup
     with:
