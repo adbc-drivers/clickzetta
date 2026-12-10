@@ -19,6 +19,14 @@
 All notable changes are documented in this file. The project follows Semantic
 Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
+## [0.1.0-alpha.4] - 2026-12-10
+
+### Breaking Changes
+
+- Install new preview packages with `dbc install --pre singdata` and load them
+  as `singdata` in ADBC clients. The driver is displayed as SingData. The Go
+  module path and `clickzetta.*` connection options remain unchanged.
+
 ## [0.1.0-alpha.3] - 2026-12-09
 
 ### Security
@@ -92,6 +100,7 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 - Unknown statement options report `NotFound`; creating an existing table
   and appending mismatched columns report `AlreadyExists`.
 
+[0.1.0-alpha.4]: https://github.com/adbc-drivers/singdata/releases/tag/go%2Fv0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.1

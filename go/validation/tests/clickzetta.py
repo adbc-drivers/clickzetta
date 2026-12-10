@@ -21,7 +21,7 @@ from adbc_drivers_validation import model, quirks
 
 class ClickZettaQuirks(model.DriverQuirks):
     name = "clickzetta"
-    driver = "adbc_driver_clickzetta"
+    driver = "adbc_driver_singdata"
     driver_name = "ADBC ClickZetta Driver - Go"
     vendor_name = "ClickZetta"
     vendor_version = re.compile(r"v?[0-9]+\.[0-9]+.*")

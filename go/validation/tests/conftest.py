@@ -62,7 +62,4 @@ def driver_path(driver: adbc_drivers_validation.model.DriverQuirks) -> str:
         "darwin": "dylib",
     }.get(sys.platform, "so")
     # Assume shared library is in the repo root
-    return str(
-        Path(__file__).parent.parent.parent
-        / f"build/libadbc_driver_{driver.name}.{ext}"
-    )
+    return str(Path(__file__).parent.parent.parent / f"build/lib{driver.driver}.{ext}")

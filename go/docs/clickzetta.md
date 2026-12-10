@@ -16,19 +16,19 @@
 ---
 
 {{ cross_reference|safe }}
-# ClickZetta Driver {{ version }}
+# SingData Driver {{ version }}
 
 {{ heading|safe }}
 
-This driver provides access to [ClickZetta][clickzetta], a cloud-native
+This driver provides access to [SingData][clickzetta], a cloud-native
 lakehouse platform for data analytics.
 
 ## Installation
 
-The ClickZetta driver can be installed with [dbc](https://docs.columnar.tech/dbc):
+The SingData preview driver can be installed with [dbc](https://docs.columnar.tech/dbc):
 
 ```bash
-dbc install clickzetta
+dbc install --pre singdata
 ```
 
 ## Connecting
@@ -39,7 +39,7 @@ To connect, configure the connection options below to match your environment and
 from adbc_driver_manager import dbapi
 
 conn = dbapi.connect(
-    driver="clickzetta",
+    driver="singdata",
     db_kwargs={
         "clickzetta.service": "your-service-endpoint",
         "clickzetta.workspace": "your-workspace",

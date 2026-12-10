@@ -440,6 +440,11 @@ AdbcStatusCode AdbcDriverInit(int version, void* driver, struct AdbcError* error
 }
 #endif  // ADBC_NO_COMMON_ENTRYPOINTS
 
+ADBC_EXPORT
+AdbcStatusCode AdbcDriverSingdataInit(int version, void* driver, struct AdbcError* error) {
+  return AdbcDriverClickzettaInit(version, driver, error);
+}
+
 int ClickzettaArrayStreamGetSchema(struct ArrowArrayStream*, struct ArrowSchema*);
 int ClickzettaArrayStreamGetNext(struct ArrowArrayStream*, struct ArrowArray*);
 

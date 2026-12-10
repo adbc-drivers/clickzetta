@@ -58,7 +58,7 @@ go test -tags=integration ./...
 ```
 
 Build the shared library with [pixi](https://pixi.sh/). This uses the same
-`adbc-make` tooling as CI and writes `build/libadbc_driver_clickzetta.{so,dylib,dll}`:
+`adbc-make` tooling as CI and writes `build/libadbc_driver_singdata.{so,dylib,dll}`:
 
 ```shell
 cd go

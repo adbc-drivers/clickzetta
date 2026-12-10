@@ -227,7 +227,7 @@ jobs:
           go mod tidy --diff
 
   validate:
-    name: "Validate clickzetta ${{ matrix.vendor_version }}/${{ matrix.platform }}_${{ matrix.arch }}"
+    name: "Validate singdata ${{ matrix.vendor_version }}/${{ matrix.platform }}_${{ matrix.arch }}"
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: true
@@ -389,11 +389,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: docs-${{ matrix.vendor_version }}
-          path: "go/generated/clickzetta.md"
+          path: "go/generated/singdata.md"
           retention-days: 7
 
   build:
-    name: "Build clickzetta/${{ matrix.platform }}_${{ matrix.arch }}"
+    name: "Build singdata/${{ matrix.platform }}_${{ matrix.arch }}"
     needs: test
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -504,7 +504,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: drivers-${{ matrix.platform }}-${{ matrix.arch }}
-          path: "go/build/libadbc_driver_clickzetta.*"
+          path: "go/build/libadbc_driver_singdata.*"
           retention-days: 2
 
   package:
@@ -565,7 +565,7 @@ jobs:
           pixi install
 
           pixi run adbc-gen-package \
-            --name clickzetta \
+            --name singdata \
             --root $(pwd) \
             --manifest-template $(pwd)/manifest.toml \
              \
@@ -597,7 +597,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: docs
-          path: "go/generated/clickzetta.md"
+          path: "go/generated/singdata.md"
           retention-days: 2
 
   test-packages:
