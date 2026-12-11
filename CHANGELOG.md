@@ -19,7 +19,7 @@
 All notable changes are documented in this file. The project follows Semantic
 Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
-## Unreleased
+## [0.1.0-alpha.5] - 2026-12-11
 
 ### Breaking Changes
 
@@ -111,6 +111,7 @@ Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 - Unknown statement options report `NotFound`; creating an existing table
   and appending mismatched columns report `AlreadyExists`.
 
+[0.1.0-alpha.5]: https://github.com/adbc-drivers/singdata/releases/tag/go%2Fv0.1.0-alpha.5
 [0.1.0-alpha.4]: https://github.com/adbc-drivers/singdata/releases/tag/go%2Fv0.1.0-alpha.4
 [0.1.0-alpha.3]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/adbc-drivers/clickzetta/releases/tag/go%2Fv0.1.0-alpha.2
