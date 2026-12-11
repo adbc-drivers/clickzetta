@@ -845,16 +845,16 @@ func TestIsAlreadyExistsError(t *testing.T) {
 }
 
 func TestPATOptionIsWriteOnly(t *testing.T) {
-	// clickzetta.pat is write-only: reading it back must return an error so the
+	// singdata.pat is write-only: reading it back must return an error so the
 	// token does not leak into logs via GetOption.
 	allocator := memory.NewCheckedAllocator(memory.DefaultAllocator)
 	defer allocator.AssertSize(t, 0)
 	db, err := NewDriver(allocator).NewDatabaseWithContext(context.Background(), map[string]string{
-		"clickzetta.service":   "https://example.com",
-		"clickzetta.workspace": "w",
-		"clickzetta.instance":  "i",
-		"clickzetta.vcluster":  "v",
-		"clickzetta.pat":       "secrettoken",
+		"singdata.service":   "https://example.com",
+		"singdata.workspace": "w",
+		"singdata.instance":  "i",
+		"singdata.vcluster":  "v",
+		"singdata.pat":       "secrettoken",
 	})
 	if err != nil {
 		t.Fatal(err)

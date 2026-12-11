@@ -24,10 +24,10 @@ def test_package() -> None:
         adbc_driver_manager.dbapi.connect(
             driver="singdata",
             db_kwargs={
-                "clickzetta.service": "http://127.0.0.1:9",
-                "clickzetta.workspace": "w",
-                "clickzetta.instance": "i",
-                "clickzetta.vcluster": "v",
+                "singdata.service": "http://127.0.0.1:9",
+                "singdata.workspace": "w",
+                "singdata.instance": "i",
+                "singdata.vcluster": "v",
                 "username": "u",
                 "password": "p",
             },

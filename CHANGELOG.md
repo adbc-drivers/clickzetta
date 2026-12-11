@@ -19,6 +19,17 @@
 All notable changes are documented in this file. The project follows Semantic
 Versioning, and Go releases use tags in the form `go/vMAJOR.MINOR.PATCH`.
 
+## Unreleased
+
+### Breaking Changes
+
+- Use `singdata.*` instead of `clickzetta.*` for driver-specific connection
+  options. The Go module path, `username`, `password`, and `uri` are unchanged.
+
+### Changed
+
+- Use SingData consistently in driver metadata, documentation, and `NOTICE.txt`.
+
 ## [0.1.0-alpha.4] - 2026-12-10
 
 ### Breaking Changes

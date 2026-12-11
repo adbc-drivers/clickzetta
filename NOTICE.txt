@@ -1,4 +1,4 @@
-ADBC Drivers for ClickZetta
+ADBC Driver for SingData
 Copyright 2026 ADBC Drivers Contributors
 
 This product includes software developed at

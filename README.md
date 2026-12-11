@@ -51,7 +51,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Security issues must follow the [Security
-Policy](https://github.com/adbc-drivers/clickzetta?tab=security-ov-file#readme).
+Policy](https://github.com/adbc-drivers/singdata?tab=security-ov-file#readme).
 
 ## License
 

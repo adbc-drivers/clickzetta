@@ -85,7 +85,7 @@ var drv = clickzetta.NewDriver(alloc)
 // since internal state of driver is unknown
 var globalPoison atomic.Bool
 
-const errPrefix = "[clickzetta] "
+const errPrefix = "[singdata] "
 const logLevelEnvVar = "ADBC_DRIVER_CLICKZETTA_LOG_LEVEL"
 const logSinkEnvVar = "ADBC_DRIVER_CLICKZETTA_LOG_SINK"
 
@@ -223,9 +223,9 @@ func poison(err *C.struct_AdbcError, fname string, e interface{}) C.AdbcStatusCo
 		// Only print stack traces on the first occurrence
 		buf := make([]byte, 1<<20)
 		length := runtime.Stack(buf, true)
-		fmt.Fprintf(os.Stderr, "clickzetta driver panicked, stack traces:\n%s", buf[:length])
+		fmt.Fprintf(os.Stderr, "singdata driver panicked, stack traces:\n%s", buf[:length])
 	}
-	fmtErr(err, "%s: Go panic in clickzetta driver (see stderr): %#v", fname, e)
+	fmtErr(err, "%s: Go panic in singdata driver (see stderr): %#v", fname, e)
 	return C.ADBC_STATUS_INTERNAL
 }
 
@@ -244,7 +244,7 @@ func initLoggingFromEnv(db adbc.DatabaseLogging) {
 	case "":
 		return
 	default:
-		fmt.Fprintf(os.Stderr, "clickzetta: to enable logging, set %s to 'debug', 'info', 'warn', or 'error'", logLevelEnvVar)
+		fmt.Fprintf(os.Stderr, "singdata: to enable logging, set %s to 'debug', 'info', 'warn', or 'error'", logLevelEnvVar)
 		return
 	}
 
@@ -256,11 +256,11 @@ func initLoggingFromEnv(db adbc.DatabaseLogging) {
 	case "tempfile":
 		// stopgap for debugging; eventually we should support things like
 		// logging to ~/.local/share/adbc (or something) and rotation
-		f, err := os.CreateTemp("", "adbc-clickzetta.*.log")
+		f, err := os.CreateTemp("", "adbc-singdata.*.log")
 		if err == nil {
 			sink = f
 		} else {
-			fmt.Fprintf(os.Stderr, "[clickzetta] could not open temporary log file: %v", err)
+			fmt.Fprintf(os.Stderr, "[singdata] could not open temporary log file: %v", err)
 		}
 	}
 
