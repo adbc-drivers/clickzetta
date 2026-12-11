@@ -605,13 +605,40 @@ func TestDriverCreation(t *testing.T) {
 func TestDatabaseCreationRejectsUnknownOption(t *testing.T) {
 	drv := clickzetta.NewDriver(memory.DefaultAllocator)
 
-	db, err := drv.NewDatabaseWithContext(t.Context(), map[string]string{"clickzetta.unknown": "value"})
+	db, err := drv.NewDatabaseWithContext(t.Context(), map[string]string{"singdata.unknown": "value"})
 	require.Error(t, err)
 	assert.Nil(t, db)
 
 	var adbcErr adbc.Error
 	require.ErrorAs(t, err, &adbcErr)
 	assert.Equal(t, adbc.StatusNotImplemented, adbcErr.Code)
+}
+
+func TestDatabaseCreationWithSingDataOptions(t *testing.T) {
+	drv := clickzetta.NewDriver(memory.DefaultAllocator)
+	options := map[string]string{
+		"singdata.service":   "https://example.com",
+		"singdata.workspace": "workspace",
+		"singdata.instance":  "instance",
+		"singdata.vcluster":  "compute",
+		"singdata.schema":    "public",
+		"singdata.protocol":  "https",
+	}
+	db, err := drv.NewDatabaseWithContext(t.Context(), options)
+	require.NoError(t, err)
+	defer testutil.CheckedCloseWithContext(t, db, context.Background())
+
+	getter, ok := db.(adbc.GetSetOptionsWithContext)
+	require.True(t, ok)
+	for key, expected := range options {
+		actual, err := getter.GetOption(t.Context(), key)
+		require.NoError(t, err, "option %s", key)
+		assert.Equal(t, expected, actual, "option %s", key)
+	}
+
+	legacy, err := drv.NewDatabaseWithContext(t.Context(), map[string]string{"clickzetta.service": "https://example.com"})
+	require.Error(t, err)
+	assert.Nil(t, legacy)
 }
 
 func TestDatabaseCreationWithURI(t *testing.T) {

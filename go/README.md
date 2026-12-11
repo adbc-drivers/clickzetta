@@ -14,9 +14,9 @@
   limitations under the License.
 -->
 
-# ClickZetta ADBC Driver for Go
+# SingData ADBC Driver for Go
 
-This is an ADBC (Arrow Database Connectivity) driver for ClickZetta Lakehouse, built using the [goclickzetta](https://github.com/clickzetta/goclickzetta) driver.
+This is an ADBC (Arrow Database Connectivity) driver for the SingData lakehouse, built using [goclickzetta](https://github.com/clickzetta/goclickzetta).
 
 ## Installation
 
@@ -99,19 +99,19 @@ func main() {
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `clickzetta.service` | ClickZetta service endpoint | Yes |
-| `clickzetta.workspace` | Workspace name | Yes |
-| `clickzetta.instance` | Instance name | Yes |
-| `clickzetta.vcluster` | Virtual cluster name | Yes |
+| `singdata.service` | SingData service endpoint | Yes |
+| `singdata.workspace` | Workspace name | Yes |
+| `singdata.instance` | Instance name | Yes |
+| `singdata.vcluster` | Virtual cluster name | Yes |
 | `username` | Username for authentication | Yes |
 | `password` | Password for authentication | Yes |
-| `clickzetta.schema` | Default schema | No |
-| `clickzetta.protocol` | Service protocol override | No |
-| `clickzetta.pat` | Personal access token (alternative to username/password) | No |
+| `singdata.schema` | Default schema | No |
+| `singdata.protocol` | Service protocol override | No |
+| `singdata.pat` | Personal access token (alternative to username/password) | No |
 
 ## Supported Data Types
 
-| Arrow Type | ClickZetta Type |
+| Arrow Type | SingData Type |
 |------------|-----------------|
 | BOOL | BOOLEAN |
 | INT8 | TINYINT |
@@ -129,17 +129,17 @@ func main() {
 | TIME32/TIME64 | STRING (`HH:mm:ss.nnnnnnnnn`) |
 | DECIMAL32/64/128/256 (precision ≤ 38) | DECIMAL(p, s) |
 
-Arrow decimals wider than ClickZetta's `DECIMAL(38)` limit are rejected before any
+Arrow decimals wider than SingData's `DECIMAL(38)` limit are rejected before any
 DDL runs, so a bulk ingestion fails up front instead of creating a table it cannot
 populate. Non-finite floats (`NaN`, `±Inf`) are rejected for the same reason.
 
-ClickZetta does not currently expose a native SQL `TIME` type. During binding and
+SingData does not currently expose a native SQL `TIME` type. During binding and
 bulk ingestion, Arrow `TIME32` and `TIME64` values are therefore stored as
 nanosecond-normalized strings so that equivalent values use the same representation
 regardless of the Arrow source unit.
 
 `GetTableSchema` reports the same Arrow types a `SELECT *` of the table returns, so
-callers can size result buffers before running a query. Note that ClickZetta only
+callers can size result buffers before running a query. Note that SingData only
 reports precise numeric types for a table that has data; an empty table's `SELECT *`
 widens integers, floats and decimals to strings, and `GetTableSchema` follows the
 populated-table types rather than that degradation.
@@ -185,7 +185,7 @@ See [validation/README.md](validation/README.md) for instructions on running the
 ## Project Structure
 
 ```
-clickzetta/go/
+singdata/go/
 ├── driver.go           # Driver constructor, options and driver info
 ├── database.go         # Database options and connection creation
 ├── connection.go       # Connection implementation and catalog/schema switching
@@ -204,7 +204,7 @@ clickzetta/go/
 ├── license.tpl         # Third-party license template for packages
 ├── pixi.toml           # Generated pixi tasks (make, validate, gendocs)
 └── validation/
-    ├── queries/        # ClickZetta-specific query overrides
+    ├── queries/        # SingData-specific query overrides
     └── tests/          # Upstream ADBC driver validation suite
 ```
 

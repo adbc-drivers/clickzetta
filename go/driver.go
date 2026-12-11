@@ -20,7 +20,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-// Package clickzetta is an ADBC Driver Implementation for ClickZetta
+// Package clickzetta implements an ADBC driver for SingData.
 // using the underlying database connection.
 //
 // It can be used to register a driver for database/sql by importing
@@ -42,13 +42,13 @@ import (
 
 const (
 	// Connection options
-	OptionService        = "clickzetta.service"
-	OptionWorkspace      = "clickzetta.workspace"
-	OptionInstance       = "clickzetta.instance"
-	OptionVirtualCluster = "clickzetta.vcluster"
-	OptionSchema         = "clickzetta.schema"
-	OptionProtocol       = "clickzetta.protocol"
-	OptionPAT            = "clickzetta.pat"
+	OptionService        = "singdata.service"
+	OptionWorkspace      = "singdata.workspace"
+	OptionInstance       = "singdata.instance"
+	OptionVirtualCluster = "singdata.vcluster"
+	OptionSchema         = "singdata.schema"
+	OptionProtocol       = "singdata.protocol"
+	OptionPAT            = "singdata.pat"
 	OptionUsername       = adbc.OptionKeyUsername
 	OptionPassword       = adbc.OptionKeyPassword
 )
@@ -75,9 +75,9 @@ type driverImpl struct {
 	driverbase.DriverImplBase
 }
 
-// NewDriver creates a new ClickZetta driver using the given Arrow allocator.
+// NewDriver creates a new SingData driver using the given Arrow allocator.
 func NewDriver(alloc memory.Allocator) driverbase.DriverWithContext {
-	info := driverbase.DefaultDriverInfo("ClickZetta")
+	info := driverbase.DefaultDriverInfo("SingData")
 	// Development builds report "unknown", a value the ADBC validation suite
 	// accepts. Release builds set -ldflags -X .../driverbase.infoDriverVersion,
 	// which NewDriverImplBase registers over this default.

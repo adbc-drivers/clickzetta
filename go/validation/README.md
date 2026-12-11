@@ -48,7 +48,7 @@
    `generated/singdata.md`. Run it after a full validation run; partial
    results may produce incomplete docs.
 
-The upstream native `TIME` cases are excluded because ClickZetta does not expose a
+The upstream native `TIME` cases are excluded because SingData does not expose a
 native SQL `TIME` type. The Go driver maps Arrow `TIME32` and `TIME64` values to
 normalized strings during binding and ingestion; this compatibility mapping is
 covered by Go unit and integration tests instead.

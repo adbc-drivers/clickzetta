@@ -17,17 +17,17 @@
 # How to Contribute
 
 All contributors are expected to follow the [Code of
-Conduct](https://github.com/adbc-drivers/clickzetta?tab=coc-ov-file#readme).
+Conduct](https://github.com/adbc-drivers/singdata?tab=coc-ov-file#readme).
 
 ## Reporting Issues and Making Feature Requests
 
 Please file issues and feature requests on the GitHub issue tracker:
-https://github.com/adbc-drivers/clickzetta/issues
+https://github.com/adbc-drivers/singdata/issues
 
 Potential security vulnerabilities should be reported to
 [security@adbc-drivers.org](mailto:security@adbc-drivers.org) instead. See
 the [Security
-Policy](https://github.com/adbc-drivers/clickzetta?tab=security-ov-file#readme).
+Policy](https://github.com/adbc-drivers/singdata?tab=security-ov-file#readme).
 
 ## Build and Test
 
@@ -42,7 +42,7 @@ go build ./...
 go test ./...
 ```
 
-Integration tests require a ClickZetta instance and access credentials set via
+Integration tests require a SingData instance and access credentials set via
 environment variables (see `go/README.md`):
 
 ```shell

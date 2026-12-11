@@ -20,7 +20,7 @@
 
 {{ heading|safe }}
 
-This driver provides access to [SingData][clickzetta], a cloud-native
+This driver provides access to [SingData][singdata], a cloud-native
 lakehouse platform for data analytics.
 
 ## Installation
@@ -41,13 +41,13 @@ from adbc_driver_manager import dbapi
 conn = dbapi.connect(
     driver="singdata",
     db_kwargs={
-        "clickzetta.service": "your-service-endpoint",
-        "clickzetta.workspace": "your-workspace",
-        "clickzetta.instance": "your-instance",
-        "clickzetta.vcluster": "your-vcluster",
+        "singdata.service": "your-service-endpoint",
+        "singdata.workspace": "your-workspace",
+        "singdata.instance": "your-instance",
+        "singdata.vcluster": "your-vcluster",
         "username": "your-username",
         "password": "your-password",
-        "clickzetta.schema": "public",
+        "singdata.schema": "public",
     },
 )
 ```
@@ -58,26 +58,26 @@ Note: The example above is for Python using the [adbc-driver-manager](https://py
 
 | Option | Description | Required |
 |--------|-------------|----------|
-| `clickzetta.service` | ClickZetta service endpoint | Yes |
-| `clickzetta.workspace` | Workspace name | Yes |
-| `clickzetta.instance` | Instance name | Yes |
-| `clickzetta.vcluster` | Virtual cluster name | Yes |
+| `singdata.service` | SingData service endpoint | Yes |
+| `singdata.workspace` | Workspace name | Yes |
+| `singdata.instance` | Instance name | Yes |
+| `singdata.vcluster` | Virtual cluster name | Yes |
 | `username` | Username for authentication | Yes |
 | `password` | Password for authentication | Yes |
-| `clickzetta.schema` | Default schema | No |
-| `clickzetta.protocol` | Service protocol override | No |
-| `clickzetta.pat` | Personal access token (alternative to username/password) | No |
+| `singdata.schema` | Default schema | No |
+| `singdata.protocol` | Service protocol override | No |
+| `singdata.pat` | Personal access token (alternative to username/password) | No |
 
 ### Connection String Format
 
-ClickZetta supports a DSN-style connection string:
+The driver accepts a DSN-style connection string in the `uri` option:
 
 ```
 <username>:<password>@<protocol>(<service>)/<schema>?virtualCluster=<vcluster>&workspace=<workspace>&instance=<instance>
 ```
 
 Components:
-- `service`: (required) ClickZetta service endpoint
+- `service`: (required) SingData service endpoint
 - `workspace`: (required) Workspace name
 - `instance`: (required) Instance name
 - `vcluster`: (required) Virtual cluster name
@@ -108,4 +108,4 @@ Examples:
 
 {{ footnotes|safe }}
 
-[clickzetta]: https://www.singdata.com/
+[singdata]: https://www.singdata.com/

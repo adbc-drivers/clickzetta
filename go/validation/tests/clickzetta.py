@@ -22,8 +22,8 @@ from adbc_drivers_validation import model, quirks
 class ClickZettaQuirks(model.DriverQuirks):
     name = "clickzetta"
     driver = "adbc_driver_singdata"
-    driver_name = "ADBC ClickZetta Driver - Go"
-    vendor_name = "ClickZetta"
+    driver_name = "ADBC SingData Driver - Go"
+    vendor_name = "SingData"
     vendor_version = re.compile(r"v?[0-9]+\.[0-9]+.*")
     short_version = "1"
     features = model.DriverFeatures(
@@ -52,14 +52,14 @@ class ClickZettaQuirks(model.DriverQuirks):
     )
     setup = model.DriverSetup(
         database={
-            "clickzetta.service": model.FromEnv("CLICKZETTA_SERVICE"),
-            "clickzetta.workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
-            "clickzetta.instance": model.FromEnv("CLICKZETTA_INSTANCE"),
-            "clickzetta.vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
+            "singdata.service": model.FromEnv("CLICKZETTA_SERVICE"),
+            "singdata.workspace": model.FromEnv("CLICKZETTA_WORKSPACE"),
+            "singdata.instance": model.FromEnv("CLICKZETTA_INSTANCE"),
+            "singdata.vcluster": model.FromEnv("CLICKZETTA_VCLUSTER"),
             "username": model.FromEnv("CLICKZETTA_USERNAME", optional=True),
             "password": model.FromEnv("CLICKZETTA_PASSWORD", optional=True),
-            "clickzetta.pat": model.FromEnv("CLICKZETTA_PAT", optional=True),
-            "clickzetta.schema": model.FromEnv("CLICKZETTA_SCHEMA"),
+            "singdata.pat": model.FromEnv("CLICKZETTA_PAT", optional=True),
+            "singdata.schema": model.FromEnv("CLICKZETTA_SCHEMA"),
         },
         connection={},
         statement={},
@@ -97,5 +97,5 @@ class ClickZettaQuirks(model.DriverQuirks):
 def get_quirks(version: str) -> ClickZettaQuirks:
     quirks = ClickZettaQuirks()
     if version != quirks.short_version and version != "latest":
-        raise ValueError(f"Unsupported ClickZetta version: {version}")
+        raise ValueError(f"Unsupported SingData version: {version}")
     return quirks
